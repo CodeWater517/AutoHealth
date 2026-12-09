@@ -1,0 +1,17 @@
+[Unit]
+Description=Encrypt and verify AutoHealth backup
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+OnFailure=autohealth-alert.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/autohealth/backup.env
+WorkingDirectory=/opt/autohealth/infra
+ExecStart=/bin/bash /opt/autohealth/infra/backup.sh
+UMask=0077
+Nice=10
+TimeoutStartSec=45min
+PrivateTmp=true
+NoNewPrivileges=true

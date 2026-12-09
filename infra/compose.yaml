@@ -1,0 +1,119 @@
+name: autohealth
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "3"
+
+services:
+  db:
+    <<: *defaults
+    image: ${PG_IMAGE:-pgvector/pgvector:pg17}
+    mem_limit: 640m
+    cpus: 1.0
+    pids_limit: 100
+    shm_size: 96m
+    command: [postgres, -c, shared_buffers=128MB, -c, max_connections=30,
+              -c, work_mem=2MB, -c, maintenance_work_mem=32MB,
+              -c, log_min_error_statement=panic, -c, log_parameter_max_length_on_error=0]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run init.sh}
+      POSTGRES_DB: autohealth
+      DB_PASSWORD: ${DB_PASSWORD:?run init.sh}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/10-autohealth.sql:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'PGPASSWORD="$$DB_PASSWORD" psql -h 127.0.0.1 -U autohealth -d autohealth -Atqc "SELECT 1"']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 45s
+
+  api: &api
+    <<: *defaults
+    image: autohealth-api:${RELEASE:-local}
+    build:
+      context: ../backend
+      args:
+        INSTALL_AI: ${INSTALL_AI:-false}
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 100
+    read_only: true
+    tmpfs: ["/tmp:size=48m,mode=1777"]
+    cap_drop: [ALL]
+    environment: &api-env
+      APP_ENV: production
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_EMBED_MODEL: ${AI_EMBED_MODEL:-}
+      AI_ALT_MODEL: ${AI_ALT_MODEL:-}
+      AI_ALT_API_KEY: ${AI_ALT_API_KEY:-}
+      AI_ALT_BASE_URL: ${AI_ALT_BASE_URL:-}
+      DATABASE_URL: &database-url postgresql+psycopg://autohealth:${DB_PASSWORD:?run init.sh}@db:5432/autohealth
+    networks: [database, edge]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *api
+    profiles: [worker]
+    command: [python, -m, app.intelligence.worker]
+    restart: on-failure
+    environment:
+      <<: *api-env
+      PG_DATABASE_URL: *database-url
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    cpus: 0.5
+    mem_limit: 384m
+    healthcheck:
+      test: [CMD, python, -c, "from app.db import get_engine; get_engine().connect().exec_driver_sql('SELECT 1')"]
+      interval: 60s
+      start_interval: 5s
+      start_period: 30s
+      timeout: 10s
+      retries: 3
+
+  caddy:
+    <<: *defaults
+    profiles: [public]
+    image: ${CADDY_IMAGE:-caddy:2-alpine}
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports: ["80:80", "443:443"]
+    networks: [edge]
+    depends_on:
+      api: {condition: service_healthy}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+
+networks:
+  database: {internal: true}
+  edge: {}
+volumes:
+  pgdata: {}
+  caddy_data: {}
+  caddy_config: {}

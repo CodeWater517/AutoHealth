@@ -1,0 +1,18 @@
+{$DOMAIN} {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Cache-Control "no-store"
+	}
+	request_body {
+		max_size 8MB
+	}
+	@allowed path /healthz /api/v1/*
+	handle @allowed {
+		reverse_proxy api:8000
+	}
+	handle {
+		respond 404
+	}
+}

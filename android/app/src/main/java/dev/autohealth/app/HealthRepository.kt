@@ -1,0 +1,243 @@
+package dev.autohealth.app
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.room.Room
+import androidx.work.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+val LocalHealth = staticCompositionLocalOf<HealthViewModel> { error("缺少健康数据") }
+
+data class HealthState(
+    val loaded: Boolean = false,
+    val loggedIn: Boolean = false,
+    val origin: String = "",
+    val username: String = "",
+    val records: List<StoredRecord> = emptyList(),
+    val deletedIds: Set<String> = emptySet(),
+    val rejected: List<StoredRecord> = emptyList(),
+    val entries: List<Entry> = emptyList(),
+    val goal: String = "",
+    val adoptedGoal: String? = null,
+    val profile: Map<String, String> = profileKeys.associateWith { "" },
+    val pending: Int = 0,
+    val conflicts: List<StoredRecord> = emptyList(),
+    val syncedAt: Long = 0,
+    val syncing: Boolean = false,
+    val error: String = ""
+)
+
+internal class HealthRepository private constructor(app: Context) {
+    companion object {
+        @Volatile private var instance: HealthRepository? = null
+        fun get(context: Context): HealthRepository = instance ?: synchronized(this) {
+            instance ?: HealthRepository(context.applicationContext).also { instance = it }
+        }
+    }
+    val api = HealthApi(app)
+    val dao = Room.databaseBuilder(app, HealthDatabase::class.java, "health.db")
+        .addMigrations(HealthDatabase.migration1To2).build().dao()
+    private val manager = WorkManager.getInstance(app)
+    private val preferences = app.healthPreferences
+    private val mutex = Mutex()
+    private val syncing = MutableStateFlow(false)
+    private val error = stringPreferencesKey("sync_error")
+    private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    val state = combine(api.account, dao.observe(), dao.clock(), syncing, preferences.data) {
+            account, rows, checkpoint, running, prefs ->
+        val state = HealthState(loaded = true, loggedIn = account.loggedIn, origin = account.origin, username = account.user)
+        if (!account.loggedIn) return@combine state
+        val records = rows.filterNot { it.deleted }
+        fun singleton(id: String) = records.firstOrNull { it.id == id }?.let { JSONObject(it.data) } ?: JSONObject()
+        val profile = singleton(PROFILE_ID)
+        val goal = singleton(GOAL_ID)
+        val entries = records.filter { row -> Kind.entries.any { it.wireName == row.kind } }
+            .map { readEntry(it.id, it.kind, JSONObject(it.data)) }.sortedByDescending { it.date }
+        state.copy(records = records, entries = entries,
+            deletedIds = rows.filter { it.deleted }.map { it.id }.toSet(),
+            rejected = rows.filter { it.rejected },
+            profile = profileKeys.associateWith { profile.optString(it, "") },
+            goal = goal.optString("goal", ""),
+            adoptedGoal = if (goal.isNull("adopted_goal")) null else goal.getString("adopted_goal"),
+            pending = rows.count { it.dirty }, conflicts = rows.filter { it.remoteData != null },
+            syncedAt = checkpoint?.syncedAt ?: 0, syncing = running, error = prefs[error].orEmpty())
+    }.flowOn(Dispatchers.Default)
+
+    fun schedule() {
+        manager.enqueueUniquePeriodicWork("health-periodic", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<HealthSyncWorker>(6, TimeUnit.HOURS).setConstraints(constraints).build())
+        sync()
+    }
+
+    fun sync() {
+        manager.enqueueUniqueWork("health-sync", ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<HealthSyncWorker>().setConstraints(constraints).build())
+    }
+
+    suspend fun logout(): Boolean {
+        manager.cancelUniqueWork("health-periodic")
+        manager.cancelUniqueWork("health-sync")
+        return api.logout()
+    }
+
+    suspend fun exchange() = mutex.withLock {
+        if (!api.account.first().loggedIn) return@withLock
+        syncing.value = true
+        try {
+            var recovered = false
+            while (true) {
+                val batch = dao.prepare()
+                val page = try {
+                    api.request("sync", batch.json())
+                } catch (e: ApiError) {
+                    if (e.code == 409 && !recovered && (batch.cursor > 0 || batch.cursorKey != null)) {
+                        val snapshot = api.request("export", null)
+                        val rewritten = e.historyChanged && batch.cursorKey != null &&
+                            snapshot.cursorKey()?.let { it != batch.cursorKey } == true
+                        if (snapshot.getLong("cursor") >= batch.cursor && !rewritten) throw e
+                        recovered = true
+                        dao.recover(snapshot)
+                        continue
+                    }
+                    if (e.code != 422 || batch.operations.isEmpty()) throw e
+                    dao.reject(batch)
+                    continue
+                }
+                if (!dao.applyPage(batch, page)) break
+            }
+            preferences.edit { it.remove(error) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            preferences.edit { it[error] = when (e) {
+                is ApiError -> "服务器拒绝同步（${e.code}），请检查记录或重新登录"
+                else -> "同步中断，已保留本机记录，将自动重试"
+            } }
+            throw e
+        } finally {
+            syncing.value = false
+        }
+    }
+}
+
+class HealthSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        HealthRepository.get(applicationContext).exchange()
+        Result.success()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ApiError) {
+        if (e.code in 400..499 && e.code != 429) Result.failure() else Result.retry()
+    } catch (_: Exception) {
+        Result.retry()
+    }
+}
+
+class HealthViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = HealthRepository.get(app)
+    val state = repo.state.stateIn(viewModelScope, SharingStarted.Eagerly, HealthState())
+    val message = MutableStateFlow("")
+    val busy = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            repo.api.account.map { it.loggedIn }.distinctUntilChanged().collect { if (it) repo.schedule() }
+        }
+    }
+
+    fun login(server: String, user: String, password: String) {
+        if (busy.value) return
+        busy.value = true
+        message.value = ""
+        viewModelScope.launch {
+            try {
+                repo.api.login(server, user.trim(), password)
+            } catch (e: ApiError) {
+                message.value = when (e.code) {
+                    401 -> "用户名或密码不正确"
+                    429 -> "登录过于频繁，请稍后再试"
+                    else -> "登录失败（${e.code}）"
+                }
+            } catch (_: IllegalArgumentException) {
+                message.value = "请填写 HTTPS 服务器地址，不含路径"
+            } catch (_: Exception) {
+                message.value = "无法登录，请检查网络、证书和服务器地址"
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            message.value = if (repo.logout()) "" else "已退出本机，网络异常，未能确认服务器会话失效"
+        }
+    }
+
+    fun sync() = repo.sync()
+    suspend fun request(path: String, data: JSONObject? = null): JSONObject = repo.api.request(path, data)
+    suspend fun stream(path: String, data: JSONObject, onDelta: (String) -> Unit): JSONObject =
+        repo.api.stream(path, data, onDelta)
+
+    private fun write(after: () -> Unit = {}, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                repo.sync()
+                after()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message.value = "保存失败，请检查剩余空间或刷新记录后重试"
+            }
+        }
+    }
+
+    fun save(id: String, kind: String, data: JSONObject) {
+        val json = data.toString()
+        write { repo.dao.edit(id, kind, json, false) }
+    }
+
+    suspend fun importEntries(entries: List<Entry>): Int =
+        repo.dao.importEntries(entries).also { if (it > 0) repo.sync() }
+
+    fun saveEntry(entry: Entry) = save(entry.id, entry.kind.wireName, entry.toData())
+    fun saveDraft(id: String, kind: String, data: JSONObject, expectedVersion: Long) {
+        val json = data.toString()
+        write { repo.dao.editDraft(id, kind, json, false, expectedVersion) }
+    }
+    fun persistEntry(entry: Entry, version: Long, after: () -> Unit) = write(after) {
+        repo.dao.editDraft(entry.id, entry.kind.wireName, entry.toData().toString(), false, version)
+    }
+    fun delete(id: String) = write { repo.dao.edit(id, null, "{}", true) }
+    fun deleteDraft(id: String, version: Long) = write { repo.dao.editDraft(id, null, "{}", true, version) }
+    fun resolve(row: StoredRecord, keepLocal: Boolean) = write { repo.dao.resolve(row, keepLocal) }
+    fun saveGoal(goal: String, adopted: String?, version: Long) = saveDraft(GOAL_ID, "goal",
+        JSONObject().put("goal", goal).put("adopted_goal", adopted ?: JSONObject.NULL), version)
+
+    fun export(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val data = request("export")
+                val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+                output.bufferedWriter().use { it.write(data.toString(2)) }
+                message.value = "已导出服务器数据"
+            } catch (_: Exception) {
+                message.value = "导出失败，请检查网络和文件权限"
+            }
+        }
+    }
+}
