@@ -63,6 +63,16 @@ def nutrition_stats(foods):
     return {"nutrition": sums, "nutrition_daily_mean": means}
 
 
+def add_reading(readings, row):
+    """Keep one reading per metric and local day, just like the mobile log."""
+    data = row.data
+    day = readings.setdefault(row.local_date, {})
+    key = data["measure"]
+    reading = (data.get("measuredTime") or "", row.id, data["amount"])
+    if key not in day or reading > day[key]:
+        day[key] = reading
+
+
 def weekly_comparison(readings, measure, end):
     current, previous = [], []
     for day, values in readings.items():
@@ -95,11 +105,7 @@ def summarize(db, user, end: date, days: int):
     for row in rows:
         data = row.data
         if row.kind == "health":
-            day = readings.setdefault(row.local_date, {})
-            key = data["measure"]
-            reading = (data.get("measuredTime") or "", row.id, data["amount"])
-            if key not in day or reading > day[key]:
-                day[key] = reading
+            add_reading(readings, row)
         elif row.local_date >= start:
             if row.kind == "workout":
                 workouts.append((row.id, data))

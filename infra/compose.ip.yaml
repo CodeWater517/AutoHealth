@@ -1,0 +1,35 @@
+# IP-only HTTPS ingress for the existing autohealth_edge network.
+name: autohealth-ip
+services:
+  gateway:
+    image: ${CADDY_IMAGE:-caddy:2.11.9-alpine}
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:?set PUBLIC_IP}
+    ports: ["0.0.0.0:443:443/tcp"]
+    networks: [edge]
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - data:/data
+      - config:/config
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+networks:
+  edge:
+    external: true
+    name: autohealth_edge
+volumes:
+  data: {}
+  config: {}

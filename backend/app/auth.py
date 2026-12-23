@@ -108,6 +108,10 @@ def login(body: Credentials, db: DB) -> Tokens:
     user.failures = user.retry_after = 0
     db.execute(delete(LoginSession).where(LoginSession.refresh_until <= now))
     tokens, values = generate_tokens(now)
+    # SQLite can recycle the last deleted rowid immediately after logout.
+    # The per-login coach context must never reattach to a later login.
+    if db.get_bind().dialect.name == "sqlite":
+        values["id"] = secrets.randbits(62) + 1
     db.add(LoginSession(user_id=user.id, **values))
     db.commit()
     return tokens

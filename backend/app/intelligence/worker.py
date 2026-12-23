@@ -44,7 +44,9 @@ def tick(engine, now):
         request = Query(text="本周训练、营养和恢复周报", mode="weekly")
         done = any(
             "result" in event
-            for event in chat_events(db, user, request, start(request))
+            for event in chat_events(
+                db, user, request, start(request), today=now.date()
+            )
         )
         job.content = dict(job.content, done=done)
         db.commit()

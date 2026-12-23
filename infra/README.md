@@ -74,3 +74,22 @@ ssh new-host 'cd /opt/autohealth/infra && docker compose exec -T db psql -v ON_E
 ## 本地验证
 
 从仓库根目录运行 `python3 infra/tests/config.py` 检查渲染后的端口和权限。运行 `bash infra/tests/deploy.sh` 在临时项目连续部署两次。安装 age 和 rclone 后，运行 `bash infra/tests/recovery.sh` 检查本地及模拟异地备份、隔离恢复、损坏密文拒绝。后两项需要 Docker，只清理各自临时项目。真实 DNS、证书签发、远端权限、定时任务与告警需要另行上线验收。
+
+## 无域名时使用公网 IPv4
+
+现有私有部署可单独启动 IP 入口。要求固定的公网 IPv4，Docker Compose v2、Python 3、curl、Caddy 2.11.9 和现有的 autohealth_edge 网络。先核对实例、地址及当地上线要求。仅放行公网入站 TCP 443，允许出站访问 Let's Encrypt。签发的 IP 会出现在证书透明度日志。IP 变更后应先处理客户端原站点绑定与待传数据。
+
+在 infra 目录内创建权限为 0600 的 .env.ip，仅填一行 `PUBLIC_IP=当前公网IPv4`。不要包含协议或端口。与原来的域名入口互斥。IP 入口使用单独的 Compose 项目，保留原有数据库及 API。
+
+```bash
+bash ip-https.sh validate
+bash ip-https.sh start
+docker compose --env-file .env.ip -f compose.ip.yaml logs --tail 30 gateway
+bash ip-https.sh check
+```
+
+Caddy 通过 TLS-ALPN-01 验证 IP，申请并自动续期短期证书。保留持久化卷并监控有效期。首次签发可能晚于容器就绪，等待签发后重新执行 check。检查使用本机回环连接并验证公网 IP 证书、健康检查、未授权导出和路由限制。外网还要单独检查 HTTPS、登录、离线补传及重复同步。客户端使用 `https://公网IPv4`，保持系统证书校验。
+
+执行 `bash ip-https.sh stop` 可单独移除 IP 入口并保留证书卷。停用时还需撤销相应安全组规则。原有 deploy.sh internal 不管理这个独立入口。要更新 API，可先停止 IP 入口，按原流程更新，再启动 IP 入口。
+
+从仓库根目录运行 `python3 infra/tests/ip_gateway.py` 验证本机模拟上传和重试。测试使用临时 CA、独立数据库及回环端口。默认读取本机镜像 autohealth-api:v1.2.0 和 caddy:2-alpine，可用 TEST_API_IMAGE 和 CADDY_IMAGE 指定。测试不会联系生产数据库或申请公网证书。

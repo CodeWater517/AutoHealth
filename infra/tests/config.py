@@ -31,6 +31,19 @@ class BoundaryTests(unittest.TestCase):
             self.assertTrue(service["mem_limit"])
             self.assertTrue(service["logging"]["options"]["max-file"])
 
+    def test_ip_gateway_only_publishes_tcp_443(self):
+        config = json.loads(subprocess.check_output(
+            ["docker", "compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.ip.yaml"),
+             "config", "--format", "json"],
+            env=dict(os.environ, PUBLIC_IP="192.0.2.1"), text=True))
+        self.assertEqual(set(config["services"]), {"gateway"})
+        service = config["services"]["gateway"]
+        self.assertEqual([(p["published"], p["target"], p["protocol"]) for p in service["ports"]],
+                         [("443", 443, "tcp")])
+        self.assertEqual(set(service["networks"]), {"edge"})
+        self.assertEqual(config["networks"]["edge"]["name"], "autohealth_edge")
+        self.assertEqual(set(service["environment"]), {"PUBLIC_IP"})
+
     def test_worker_is_opt_in_and_unpublished(self):
         services = render("--profile", "worker")
         self.assertIn("worker", services)

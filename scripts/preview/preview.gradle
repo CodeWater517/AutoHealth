@@ -1,0 +1,16 @@
+// Use only with -I. Keep the regular debug and signed release variants unchanged.
+gradle.beforeProject { p ->
+    if (p.path == ':app') {
+        p.pluginManager.withPlugin('com.android.application') {
+            def support = new File(System.getProperty('user.home'), 'Library/Application Support/AutoHealth/Preview')
+            def preview = p.rootProject.file('../scripts/preview')
+            p.layout.buildDirectory.set(p.file('build/preview'))
+            p.androidComponents.finalizeDsl { android ->
+                android.buildTypes.debug.applicationIdSuffix = '.preview'
+                android.sourceSets.debug.manifest.srcFile(new File(preview, 'AndroidManifest.xml'))
+                android.sourceSets.debug.java.srcDir(new File(preview, 'java'))
+                android.sourceSets.debug.res.srcDir(new File(support, 'res'))
+            }
+        }
+    }
+}

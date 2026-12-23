@@ -53,7 +53,13 @@ def test_proposal_requires_review(api, monkeypatch):
         )
 
     monkeypatch.setattr(gateway, "generate", fake)
-    r = api.post("ai/parse", json=question(kind="workout"))
+    r = api.post(
+        "ai/parse",
+        json={
+            "kind": "workout",
+            "text": "今天卧推60公斤做3组，分别10、9、8次，最后一组RPE 9",
+        },
+    )
     assert r.status_code == 200, r.text
     p = r.json()
     assert api.post("sync", json={}).json()["changes"] == []
@@ -101,7 +107,7 @@ def test_knowledge_and_chat(api, monkeypatch):
         yield "回答"
 
     monkeypatch.setattr(gateway, "generate", fake)
-    r = api.post("ai/chat", json=question())
+    r = api.post("ai/chat", json={"text": "请参考我的笔记，介绍卧推握距"})
     events = [
         json.loads(line[6:])
         for line in r.text.splitlines()

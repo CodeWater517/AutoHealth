@@ -313,10 +313,8 @@ def test_chat_stream_redacts_provider_error_and_does_not_save_partial_answer(
         gateway, "provider", lambda alt: (SimpleNamespace(completion=completion), {})
     )
     response = api.post("ai/chat", json={"text": "介绍动作"})
-    assert events(response) == [
-        {"delta": "未完成"},
-        {"error": "模型暂时不可用，请稍后重试"},
-    ]
+    # Unreviewed fragments must not be displayed even if the stream fails.
+    assert events(response) == [{"error": "模型暂时不可用，请稍后重试"}]
     assert "evaluation-key" not in response.text
     assert api.get("ai/history").json()["history"] == []
     (run,) = api.get("ai/runs").json()["runs"]

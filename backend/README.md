@@ -43,6 +43,8 @@ uv run --locked uvicorn app.main:app --host 127.0.0.1 --no-access-log
 
 ## 统计口径
 
+需要按自然语言选择多个指标时，登录后可向 `POST /api/v1/ai/analysis` 提交 `{"text":"近七天蛋白质和睡眠怎么样","timezone":"Asia/Shanghai"}`。该接口不依赖外部模型，不创建对话或健康记录。参见[计算口径与文献](../docs/coach-evidence.md)及[SuperAgent 对话流程](../docs/ai.md#superagent-对话流程)。
+
 `GET /analytics?days=30&end=2026-12-09&timezone=Asia/Shanghai`。默认 7 天，允许 1–366 天，含结束日；未指定结束日时使用所给时区的今天，默认上海时区。记录按其原始本地日期分组。指定测量时间时另存 UTC，未指定时保持未知。夏令时跳过的本地时刻会被拒绝，重复时刻取第一次出现。
 
 - 当天同一指标优先使用最晚明确时间，其次使用仅有日期的记录，同时间取 UUID 降序首条。
