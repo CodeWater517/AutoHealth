@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 11
+        versionCode = 13
         val origin = providers.environmentVariable("AUTOHEALTH_ORIGIN").orNull.orEmpty()
         require(origin.isEmpty() || origin.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]+)?")))
         buildConfigField("String", "DEFAULT_ORIGIN", "\"$origin\"")

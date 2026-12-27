@@ -11,21 +11,32 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,9 +69,9 @@ internal fun TrialBar() {
 }
 
 internal val setupGoals = linkedMapOf(
-    "增肌" to "关注力量训练和每组负重",
-    "维持体重" to "跟踪体重变化与饮食记录",
-    "体能提升" to "回顾有氧时长和距离"
+    "增肌" to R.drawable.goal_strength,
+    "维持体重" to R.drawable.goal_balance,
+    "体能提升" to R.drawable.goal_cardio
 )
 
 internal fun setupMeasurement(value: String, max: Double): Double? =
@@ -79,65 +90,107 @@ internal fun SetupScreen(state: HealthState) {
     var goal by rememberSaveable { mutableStateOf("") }
     val cm = setupMeasurement(height, 400.0)
     val kg = setupMeasurement(weight, 999.9)
-    val heightError = height.isNotEmpty() && cm == null
-    val weightError = weight.isNotEmpty() && kg == null
-    BackHandler(enabled = goalStep && !busy) { goalStep = false }
-    WelcomePage {
-        if (state.trial) TrialBar()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            repeat(2) { index ->
-                Box(Modifier.padding(end = 5.dp).size(30.dp, 5.dp)
-                    .background(if (index == 0 || goalStep) Accent else Rule, CircleShape))
+    val valid = (height.isEmpty() || cm != null) && (weight.isEmpty() || kg != null)
+
+    fun back() {
+        focus.clearFocus()
+        goalStep = false
+    }
+    fun finish(selected: String) = vm.finishSetup(name, cm?.let(::fmt).orEmpty(), kg, selected)
+    BackHandler(enabled = goalStep || busy) { if (!busy) back() }
+    Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().imePadding(),
+        contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 488.dp).fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp)) {
+                if (goalStep) IconButton(onClick = ::back, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "上一步", tint = Ink)
+                }
+                Row(Modifier.align(Alignment.Center).semantics {
+                    contentDescription = if (goalStep) "第二步，共两步" else "第一步，共两步"
+                }, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    HorizontalDivider(Modifier.width(32.dp), 3.dp, Accent)
+                    HorizontalDivider(Modifier.width(32.dp), 3.dp, if (goalStep) Accent else Rule)
+                }
+                TextButton(enabled = !busy, modifier = Modifier.align(Alignment.CenterEnd), onClick = {
+                    focus.clearFocus()
+                    if (goalStep) finish("") else vm.finishSetup()
+                }) { Text("跳过", color = Muted, fontSize = 15.sp) }
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(enabled = !busy, onClick = {
-                if (goalStep) goalStep = false else vm.finishSetup()
-            }) { Text(if (goalStep) "上一步" else "跳过设置") }
-        }
-        AnimatedContent(goalStep, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "初始档案") { choose ->
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!choose) {
-                    Heading("建立身体档案")
-                    Text("都可以留空，之后在「我的」里补充。", color = Muted)
-                    WelcomeField("昵称", name, enabled = !busy) { name = it.take(40) }
-                    WelcomeField("身高", height, KeyboardType.Decimal, unit = "cm", enabled = !busy,
-                        error = if (heightError) "身高需大于 0 且不超过 400，最多一位小数" else "") { height = it }
-                    WelcomeField("今天的体重", weight, KeyboardType.Decimal, unit = "kg", enabled = !busy,
-                        error = if (weightError) "体重需大于 0 且小于 1000，最多一位小数" else "",
-                        done = { focus.clearFocus() }) { weight = it }
-                    Text("填写体重后，完成设置时会保存为今天的测量记录。", color = Muted, fontSize = 14.sp)
-                } else {
-                    Heading("想先关注什么？")
-                    Text("选一个当前目标，之后可以随时调整。", color = Muted)
-                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        setupGoals.forEach { (option, description) ->
-                            val selected = option == goal
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                .background(if (selected) Selected else Color.White)
-                                .selectable(selected, enabled = !busy, role = Role.RadioButton) { goal = if (selected) "" else option }
-                                .padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    SectionTitle(option)
-                                    Text(description, color = Muted, fontSize = 14.sp)
-                                }
-                                RadioButton(selected, onClick = null)
-                            }
-                        }
+            AnimatedContent(goalStep, modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "建档步骤") { choose ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp).padding(top = 50.dp, bottom = 20.dp)) {
+                    Text(if (choose) "你的目标是什么？" else "个人资料", color = Ink,
+                        fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp)
+                    Spacer(Modifier.height(32.dp))
+                    if (choose) {
+                        GoalChoices(goal, !busy) { goal = if (goal == it) "" else it }
+                    } else {
+                        Nickname(name, !busy) { name = it.take(40) }
+                        Spacer(Modifier.height(28.dp))
+                        MeasurementInput("身高", "cm", height, 170, 400.0, !busy) { height = it }
+                        Spacer(Modifier.height(28.dp))
+                        MeasurementInput("今日体重", "kg", weight, 65, 999.9, !busy) { weight = it }
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 32.dp).padding(top = 8.dp, bottom = 32.dp)) {
+                Button(enabled = !busy && valid, shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                        focus.clearFocus()
+                        if (goalStep) finish(goal) else goalStep = true
+                    }) {
+                    Text(when {
+                        busy -> "正在保存…"
+                        !goalStep -> "下一步"
+                        else -> "完成"
+                    }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (state.trial) {
+                    val activity = LocalContext.current as TrialActivity
+                    TextButton(onClick = { activity.finish() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("退出测试体验", color = Muted)
                     }
                 }
             }
         }
-        Button(enabled = !busy && !heightError && !weightError,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), onClick = {
-                focus.clearFocus()
-                if (!goalStep) goalStep = true else vm.finishSetup(name, cm?.let(::fmt).orEmpty(), kg, goal)
-            }) {
-            Text(when {
-                busy -> "正在保存…"
-                !goalStep -> "下一步"
-                goal.isEmpty() -> "暂不选目标，进入首页"
-                else -> "完成设置"
-            }, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun Nickname(name: String, enabled: Boolean, update: (String) -> Unit) {
+    BasicTextField(name, update, Modifier.fillMaxWidth().semantics { contentDescription = "昵称" },
+        singleLine = true, enabled = enabled, cursorBrush = SolidColor(Accent),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End, color = Ink),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        decorationBox = { field ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("昵称", color = Ink, fontSize = 17.sp)
+                Box(Modifier.weight(1f).padding(start = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                    if (name.isEmpty()) Text("选填", color = Muted)
+                    field()
+                }
+            }
+        })
+    HorizontalDivider(color = Rule)
+}
+
+@Composable
+private fun GoalChoices(goal: String, enabled: Boolean, choose: (String) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        setupGoals.forEach { (option, symbol) ->
+            val selected = goal == option
+            val color = if (selected) Accent else Ink
+            Row(Modifier.fillMaxWidth().heightIn(min = 86.dp)
+                .selectable(selected, enabled = enabled, role = Role.RadioButton) { choose(option) }
+                .padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Icon(painterResource(symbol), null, Modifier.size(30.dp), tint = color)
+                Text(option, Modifier.weight(1f), fontSize = 18.sp, color = color,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                if (selected) Icon(Icons.Default.Check, null, tint = Accent)
+            }
+            HorizontalDivider(color = Rule)
         }
     }
 }
