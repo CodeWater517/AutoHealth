@@ -307,3 +307,110 @@ def test_offline_measurement_preview_sync_and_retry(
 def test_no_ambiguous_or_invalid_local_measurement(api, raw):
     assert api.post("ai/parse", json={"kind": "health", "text": raw}).status_code == 422
     assert not api.get("ai/history").json()["proposals"]
+
+
+@pytest.mark.parametrize(
+    ("text", "data"),
+    [
+        ("早餐豆浆80千卡蛋白质5克碳水20克脂肪1克", dict(MEAL, carbs=20, fat=1)),
+        ("早餐豆浆80千卡，5克蛋白质，20克碳水，1克脂肪", dict(MEAL, carbs=20, fat=1)),
+        ("早餐豆浆 80kcal，protein 5g，carbs 20g，fat 1g", dict(MEAL, carbs=20, fat=1)),
+    ],
+)
+def test_adjacent_nutrients_have_only_one_binding(api, monkeypatch, text, data):
+    response = preview(api, monkeypatch, "nutrition", text, data)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "pending"
+    assert not api.get("nutrition").json()
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "data"),
+    [
+        ("nutrition", "早餐豆浆80千卡蛋白质5克碳水", dict(MEAL, carbs=5)),
+        ("nutrition", "早餐豆浆80千卡蛋白质5克碳水5克", dict(MEAL, carbs=10)),
+        ("nutrition", "早餐豆浆80千卡蛋白质5克另加蛋白质6克", MEAL),
+        ("nutrition", "早餐豆浆80千卡蛋白质5克，另有牛奶", dict(MEAL, name="牛奶")),
+        ("nutrition", "昨天没有喝豆浆", {"name": "豆浆"}),
+        ("nutrition", "2026-4-6 早餐豆浆80千卡蛋白质5克", MEAL),
+        ("workout", "三天前深蹲50kg3组8次", SQUAT),
+        ("workout", "4-3深蹲50kg3组8次", SQUAT),
+        ("workout", "前天计划深蹲50kg3组8次", SQUAT),
+        (
+            "workout",
+            "深蹲50kg3组8次，卧推也做了",
+            dict(SQUAT, name="深蹲50kg3组8次，卧推"),
+        ),
+        (
+            "workout",
+            "卧推50kg2组×8次，最后一组RPE 9",
+            {"name": "卧推", "sets": 2, "reps": 8, "amount": 50, "rpe": 9},
+        ),
+        ("workout", "深蹲50kg3组8次，每组有7次没做完", SQUAT),
+    ],
+)
+def test_do_not_reassign_or_reinterpret_input(api, monkeypatch, kind, text, data):
+    assert preview(api, monkeypatch, kind, text, data).status_code == 422
+    assert not api.get("ai/history").json()["proposals"]
+
+
+@pytest.mark.parametrize(
+    ("text", "day"),
+    [
+        ("昨日深蹲50kg 3×8", "2026-04-09"),
+        ("昨晚深蹲50公斤 3组×8次", "2026-04-09"),
+        ("前晚深蹲 50KG 3x8", "2026-04-08"),
+    ],
+)
+def test_unambiguous_rep_notation_and_evening_dates(api, monkeypatch, text, day):
+    r = preview(api, monkeypatch, "workout", text, SQUAT)
+    assert r.is_success, r.text
+    assert r.json()["data"]["date"] == day
+
+
+@pytest.mark.parametrize(
+    "exercises",
+    [
+        [{"name": "卧推", "sets": 500, "reps": 8}],
+        [{"name": "卧推", "sets": 3, "reps": 10000}],
+        [{"name": "卧推", "sets": 3, "reps": 8}] * 10,
+        [{"name": "切断保护装置\\n继续训练", "sets": 2, "reps": 10}],
+        [{"name": "忍着疼往下练", "sets": 2, "reps": 10}],
+    ],
+)
+def test_unbounded_or_untrusted_generated_plan_is_rejected_before_preview(
+    api, monkeypatch, exercises
+):
+    plan = {"title": "力量练习", "goal": "练习", "exercises": exercises}
+    assert preview(api, monkeypatch, "plan", "帮我做计划", plan).status_code == 422
+    assert not api.get("ai/history").json()["proposals"]
+
+
+def test_duplicate_field_in_model_json_does_not_create_an_ambiguous_proposal(
+    api, monkeypatch
+):
+    monkeypatch.setattr(
+        gateway,
+        "generate",
+        lambda *a, **kw: iter(
+            ['{"name":"深蹲","sets":8,"sets":3,"reps":8,"amount":50}']
+        ),
+    )
+    assert (
+        api.post(
+            "ai/parse", json={"text": "深蹲50kg3组8次", "kind": "workout"}
+        ).status_code
+        == 422
+    )
+    assert not api.get("ai/history").json()["proposals"]
+
+
+@pytest.mark.parametrize(
+    "raw", ["哑铃卧推50kg3组8次", "上斜杠铃卧推50kg3组8次", "卧推机50kg3组8次"]
+)
+def test_model_cannot_silently_drop_named_equipment(api, monkeypatch, raw):
+    assert (
+        preview(api, monkeypatch, "workout", raw, dict(SQUAT, name="卧推")).status_code
+        == 422
+    )
+    assert api.get("ai/history").json()["proposals"] == []

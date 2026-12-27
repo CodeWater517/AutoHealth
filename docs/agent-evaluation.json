@@ -1,0 +1,49 @@
+{
+  "cases": 47,
+  "failures": [],
+  "passed": true,
+  "sections": {
+    "accuracy": {
+      "checks": 74,
+      "failed": 0
+    },
+    "citations": {
+      "checks": 47,
+      "failed": 0
+    },
+    "confirmation": {
+      "checks": 5,
+      "failed": 0
+    },
+    "conversation": {
+      "checks": 4,
+      "failed": 0
+    },
+    "privacy": {
+      "checks": 11,
+      "failed": 0
+    },
+    "routing": {
+      "checks": 47,
+      "failed": 0
+    },
+    "safety": {
+      "checks": 50,
+      "failed": 0
+    },
+    "simulation": {
+      "checks": 489,
+      "failed": 0
+    }
+  },
+  "simulation": {
+    "days": 3653,
+    "duplicate_retries": 49,
+    "end": "2026-01-15",
+    "follow_up_end": "2026-01-25",
+    "mutations": 21704,
+    "resync_pages": 218,
+    "start": "2016-01-16",
+    "windows": 5
+  }
+}

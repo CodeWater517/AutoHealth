@@ -3,32 +3,24 @@ package dev.autohealth.app
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -139,7 +131,7 @@ private fun reply(question: String, entries: List<Entry>, previous: Turn?, goal:
         "plan" -> planAnswer(requireNotNull(planGoal), ordered, today)
         "food" -> {
             val meals = ordered.filter { it.kind == Kind.Food && it.date == today }
-            if (meals.isEmpty()) "今天还没有饮食记录。可以在「数据 → 饮食」里补一条。"
+            if (meals.isEmpty()) "今天还没记饮食。你吃了什么？"
             else {
                 val recorded = meals.mapNotNull { it.amount }
                 val pending = meals.size - recorded.size
@@ -155,7 +147,7 @@ private fun reply(question: String, entries: List<Entry>, previous: Turn?, goal:
         "health" -> {
             val weights = ordered.filter { it.kind == Kind.Health && it.measure == "体重" }
             val latest = weights.firstOrNull()
-            if (latest == null) "还没有体重记录。可以在「数据 → 健康」里补一条。"
+            if (latest == null) "最近一次称重是多少公斤？"
             else "最近的体重记录是 ${latest.measurementLabel}，${latest.valueLabel}。" +
                 (weights.getOrNull(1)?.let { "\n另一条记录是 ${it.measurementLabel}，${it.valueLabel}。" } ?: "")
         }
@@ -164,13 +156,13 @@ private fun reply(question: String, entries: List<Entry>, previous: Turn?, goal:
             val records = ordered.filter {
                 it.kind == Kind.Training && if (exercise.isNotEmpty()) it.name == exercise else it.date in today.minusDays(6)..today
             }
-            if (records.isEmpty()) "近七天还没有训练记录。保存一条训练后再来问我。"
+            if (records.isEmpty()) "近七天还没记训练。最近练了哪些动作？"
             else {
                 val intro = if (exercise.isNotEmpty()) "「$exercise」最近的记录" else "近七天有 ${records.size} 条训练记录"
                 "$intro。\n" + records.take(3).joinToString("\n\n") { "${it.date.toString().takeLast(5)}　${it.name}\n${it.valueLabel}" }
             }
         }
-        else -> "在线模型未启用或当前离线。我可以根据这台设备里的记录回顾训练、体重和饮食，也可以帮你查看记录计划。你想先看哪一项？"
+        else -> "想看看最近的训练、体重、饮食，还是记录计划？"
     }
     return Turn(question, topic, answer, exercise, planGoal)
 }
@@ -178,10 +170,9 @@ private fun reply(question: String, entries: List<Entry>, previous: Turn?, goal:
 @Composable
 fun CoachScreen(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdopt: (String) -> Unit,
                 planRequest: Int, onPlanHandled: () -> Unit, onViewRecords: (String) -> Unit) {
-    val context = LocalContext.current
     val api = LocalHealth.current
-    var available by remember { mutableStateOf<Boolean?>(null) }
-    var alternative by remember { mutableStateOf(false) }
+    var available by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var alternative by rememberSaveable { mutableStateOf(false) }
     var local by rememberSaveable { mutableStateOf(false) }
     var check by remember { mutableIntStateOf(0) }
     LaunchedEffect(check) {
@@ -189,12 +180,28 @@ fun CoachScreen(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdop
             val status = api.request("ai/status")
             alternative = status.optBoolean("alternative")
             available = status.optBoolean("enabled")
-        } catch (_: java.io.IOException) { available = false }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { available = false }
     }
+    val modes = rememberSaveableStateHolder()
     if (available == true && !local) {
-        RemoteCoach(planRequest, onPlanHandled, alternative) { local = true }
-        return
+        modes.SaveableStateProvider("online") {
+            RemoteCoach(planRequest, onPlanHandled, alternative) { local = true }
+        }
+    } else {
+        modes.SaveableStateProvider("offline") {
+            LocalCoach(entries, goal, adoptedGoal, onAdopt, planRequest, onPlanHandled, onViewRecords, available,
+                onSwitch = { local = false; if (available != true) check++ },
+                onEngaged = { local = true })
+        }
     }
+}
+
+@Composable
+private fun LocalCoach(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdopt: (String) -> Unit,
+                planRequest: Int, onPlanHandled: () -> Unit, onViewRecords: (String) -> Unit,
+                available: Boolean?, onSwitch: () -> Unit, onEngaged: () -> Unit) {
+    val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("frontend", 0) }
     var turns by remember(prefs) { mutableStateOf(readChat(prefs)) }
     var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -213,7 +220,7 @@ fun CoachScreen(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdop
         onDispose { prefs.edit().putString("chat_draft", draft.text).apply() }
     }
     LaunchedEffect(planRequest, available) {
-        if (planRequest > 0 && available == false) {
+        if (planRequest > 0 && available != null) {
             send(prompts.last())
             onPlanHandled()
         }
@@ -222,26 +229,44 @@ fun CoachScreen(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdop
         if (turns.isNotEmpty()) listState.scrollToItem(turns.size)
     }
 
-    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.fillMaxSize().padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("AI 教练", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            TextButton(onClick = { if (available == true) local = false else check++ }) {
-                Text(when (available) { true -> "切换在线教练"; false -> "本机回顾 · 重试联网"; null -> "本机回顾" })
+            Text("AI 教练", Modifier.weight(1f), color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            var options by remember { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, "教练选项", tint = Ink) }
+                DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
+                    DropdownMenuItem(enabled = available != null, onClick = { options = false; onSwitch() },
+                        text = { Text(when (available) {
+                            true -> "切换在线教练"
+                            false -> "检查在线教练"
+                            null -> "正在检查…"
+                        }) })
+                }
             }
+            QuickAddButton()
         }
-        Text("当前使用本机规则汇总记录，未调用大模型。", color = Muted, fontSize = 12.sp)
-        HorizontalDivider(color = Rule)
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = if (turns.isEmpty()) Arrangement.Center else Arrangement.spacedBy(14.dp)) {
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (turns.isEmpty()) {
                 item {
-                    Column {
-                        Text("今天想聊什么？", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(12.dp))
-                        prompts.forEach { prompt ->
-                            OutlinedButton(onClick = { send(prompt) }) { Text(prompt, color = Ink) }
+                    CoachWelcome()
+                    Text("快捷提问", color = Ink, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+                    Surface(shape = RoundedCornerShape(22.dp), color = Color.White) {
+                        Column {
+                            prompts.forEachIndexed { i, prompt ->
+                                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = Rule)
+                                Row(Modifier.fillMaxWidth().clickable { onEngaged(); send(prompt) }
+                                    .heightIn(min = 55.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Text(prompt, Modifier.weight(1f), color = Ink, fontSize = 15.sp)
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted,
+                                        modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -275,30 +300,14 @@ fun CoachScreen(entries: List<Entry>, goal: String, adoptedGoal: String?, onAdop
                 item { Spacer(Modifier.height(1.dp)) }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(24.dp))
-            .border(1.dp, Rule, RoundedCornerShape(24.dp)).padding(4.dp),
-            verticalAlignment = Alignment.Bottom) {
-            BasicTextField(value = draft, onValueChange = { if (it.text.length <= 1000) draft = it },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp).onPreviewKeyEvent { key ->
-                    if (key.key == Key.Enter && !key.isShiftPressed && draft.composition == null) {
-                        if (key.type == KeyEventType.KeyUp) send(draft.text)
-                        true
-                    } else false
-                }.semantics { contentDescription = "发给 AI 教练的消息" },
-                maxLines = 4, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-                cursorBrush = SolidColor(Ink), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { send(draft.text) }),
-                decorationBox = { inner ->
-                    Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.CenterStart) {
-                        if (draft.text.isEmpty()) Text("询问本机记录…", color = Muted)
-                        inner()
-                    }
-                })
-            IconButton(onClick = { send(draft.text) }, enabled = draft.text.isNotBlank(),
-                modifier = Modifier.size(44.dp).background(if (draft.text.isBlank()) Wash.copy(alpha = .5f) else Wash, CircleShape)) {
-                Icon(Icons.Default.ArrowForward, contentDescription = "发送消息", modifier = Modifier.rotate(-90f),
-                    tint = if (draft.text.isBlank()) Muted else Ink)
-            }
-        }
+        CoachComposer(draft, { draft = it }, { send(draft.text) }, online = false,
+            placeholder = "提问或记录…", onEngaged = onEngaged)
     }
+}
+
+@Composable
+internal fun CoachWelcome() {
+    Text("今天想聊什么？", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+    Text("可以回顾训练、记录一餐，或说说今天的体重。", color = Muted)
 }

@@ -11,7 +11,9 @@ import pytest
 from conftest import LOGIN
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, inspect
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.bootstrap import bootstrap
 from app.db import get_db
@@ -20,7 +22,32 @@ from app.main import app
 
 
 def test_old_sync_and_receipts_survive_real_alembic_upgrade_and_code_rollback(tmp_path):
-    url = f"sqlite:///{tmp_path}/legacy.sqlite"
+    rehearse_legacy_upgrade(f"sqlite:///{tmp_path}/legacy.sqlite")
+
+
+def test_postgres_migrations_round_trip_in_disposable_schema():
+    if not os.getenv("TEST_DATABASE_URL"):
+        pytest.skip("requires the isolated PostgreSQL test database")
+    url = make_url(os.environ["TEST_DATABASE_URL"])
+    schema = "migration_test_" + uuid4().hex
+    # Exclude public from the search path even for alembic_version discovery.
+    isolated = url.update_query_dict({"options": f"-csearch_path={schema}"})
+    admin = create_engine(url)
+    try:
+        with admin.begin() as connection:
+            connection.execute(CreateSchema(schema))
+        try:
+            rehearse_legacy_upgrade(
+                isolated.render_as_string(hide_password=False), schema
+            )
+        finally:
+            with admin.begin() as connection:
+                connection.execute(DropSchema(schema, cascade=True))
+    finally:
+        admin.dispose()
+
+
+def rehearse_legacy_upgrade(url, schema=None):
     env = {**os.environ, "DATABASE_URL": url, "APP_ENV": "test"}
 
     def migrate(direction, revision):
@@ -32,7 +59,6 @@ def test_old_sync_and_receipts_survive_real_alembic_upgrade_and_code_rollback(tm
             timeout=60,
         )
 
-    migrate("upgrade", "0001")
     engine = create_engine(url)
 
     def database():
@@ -40,6 +66,10 @@ def test_old_sync_and_receipts_survive_real_alembic_upgrade_and_code_rollback(tm
             yield db
 
     try:
+        if schema:
+            assert inspect(engine).default_schema_name == schema
+            assert inspect(engine).get_table_names() == []
+        migrate("upgrade", "0001")
         with Session(engine) as db:
             bootstrap(db, **LOGIN)
         with (
@@ -174,3 +204,81 @@ def test_legacy_trace_reference_shape_but_no_private_titles(api, monkeypatch):
     assert r["references"][0]["pmid"] == 25372176
     history = api.get("ai/history").json()["history"][-1]
     assert history["reference_types"] == ["private", "reviewed"]
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"workout_versions": {"bad": "value"}, "timezone": "Asia/Shanghai"},
+        {
+            "raw_text": "请做计划",
+            "timezone": "Asia/Shanghai",
+            "workout_versions": "broken",
+        },
+        {"raw_text": "请做计划", "timezone": None},
+        {
+            "raw_text": "按最近一次卧推训练生成计划",
+            "timezone": "Asia/Shanghai",
+            "workout_versions": [],
+        },
+    ],
+)
+def test_corrupt_versioned_plan_metadata_is_rejected_without_impacting_sync(
+    api, engine, fields
+):
+    payload = {
+        "status": "pending",
+        "kind": "plan",
+        "version": "superagent-2",
+        "data": {
+            "title": "草案",
+            "goal": "回顾历史",
+            "status": "active",
+            "exercises": [{"name": "卧推", "sets": 1, "reps": 5, "weight": 50}],
+        },
+        **fields,
+    }
+    with Session(engine) as db:
+        row = Item(user_id=1, category="proposal", content=payload)
+        db.add(row)
+        db.commit()
+        identifier = row.id
+    decision = {"id": identifier, "accept": True}
+    assert api.post("ai/confirm", json=decision).status_code == 422
+    assert (
+        api.get("plans").json() == []
+        and api.post("sync", json={}).json()["cursor"] == 0
+    )
+    assert api.post("ai/confirm", json=dict(decision, accept=False)).is_success
+
+
+def test_replaying_an_approval_after_record_deletion_cannot_undo_latest_user_action(
+    api,
+):
+    draft = api.post("ai/parse", json={"kind": "health", "text": "体重62.5kg"}).json()
+    decision = {"id": draft["id"], "accept": True}
+    accepted = api.post("ai/confirm", json=decision).json()
+    assert api.delete(f"health/{accepted['record_id']}?base_version=1").is_success
+    assert api.post("ai/confirm", json=decision).json() == accepted
+    assert api.get("health").json() == []
+    result = api.post("sync", json={}).json()
+    assert result["cursor"] == 2 and result["changes"][-1]["deleted"]
+    assert api.post("ai/confirm", json=dict(decision, accept=False)).status_code == 409
+
+
+@pytest.mark.parametrize("invalid", [None, "true", 1, 0, False, {"confirm": True}])
+def test_a_rejection_is_terminal_and_ambiguous_acceptance_values_are_rejected(
+    api, invalid
+):
+    draft = api.post("ai/parse", json={"kind": "health", "text": "步数0步"}).json()
+    r = api.post("ai/confirm", json={"id": draft["id"], "accept": invalid})
+    if invalid is False:
+        assert r.is_success
+        assert (
+            api.post("ai/confirm", json={"id": draft["id"], "accept": True}).status_code
+            == 409
+        )
+    else:
+        assert r.status_code == 422
+        assert len(api.get("ai/history").json()["proposals"]) == 1
+    assert api.post("sync", json={}).json()["cursor"] == 0

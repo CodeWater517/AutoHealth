@@ -1,6 +1,7 @@
 """Local calendar windows. Ambiguous explicit ranges never default to seven days."""
 
 import re
+from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -34,7 +35,12 @@ class Window:
 
 
 def period(text, today):
+    if re.search(r"(?:明天|明日|后天|下个?[周月]|下星期)", text):
+        raise ValueError("Future window")
+    text = text.replace("昨晚", "昨天").replace("昨日", "昨天").replace("前晚", "前天")
     dates = re.findall(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)", text)
+    if len(dates) != len(re.findall(r"\d{4}[-/年.]\d{1,2}[-/月.]\d{1,2}", text)):
+        raise ValueError("Use ISO dates")
     if dates:
         if len(dates) > 2:
             raise ValueError("Ambiguous range")
@@ -80,13 +86,24 @@ def period(text, today):
             day = today - timedelta(days=offset)
             return Window(day, day)
     duration = re.search(
-        r"(?:最近|过去|近)\s*([零一二两三四五六七八九十百\d]+)\s*(天|周|星期)", text
+        r"(?:最近|过去|近)\s*([零一二两三四五六七八九十百\d]+)\s*(天|周|星期|个?月)",
+        text,
     )
     if duration:
         number = re.sub("[零一二两三四五六七八九十百]+", chinese_digits, duration[1])
         if not number.isdecimal() or len(number) > 3:
             raise ValueError("Unsupported duration")
-        days = int(number) * (1 if duration[2] == "天" else 7)
+        count = int(number)
+        if duration[2].endswith("月"):
+            if not 1 <= count <= 12:
+                raise ValueError("Unsupported month span")
+            # The same calendar day N months earlier is the exclusive boundary,
+            # clamped to the end of a shorter month.
+            year, index = divmod(today.year * 12 + today.month - 1 - count, 12)
+            month = index + 1
+            boundary = date(year, month, min(today.day, monthrange(year, month)[1]))
+            return Window(boundary + timedelta(days=1), today)
+        days = count * (1 if duration[2] == "天" else 7)
         return Window(today - timedelta(days=days - 1), today)
     if "最近" in text:
         return Window(today - timedelta(days=6), today)

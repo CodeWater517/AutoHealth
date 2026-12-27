@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,7 +54,6 @@ import kotlinx.coroutines.launch
 private val dayFormat = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 private val fullDayFormat = DateTimeFormatter.ofPattern("yyyy年M月d日 EEEE", Locale.CHINA)
 private val shortDayFormat = DateTimeFormatter.ofPattern("MM-dd", Locale.CHINA)
-private val chartGreen = Color(0xFF44865E)
 private val panelOutline = RoundedCornerShape(16.dp)
 private val bodyMetrics = listOf("静息心率", "睡眠时长", "体重", "体脂率")
 private val healthSummaryOrder = listOf("瘦体重", "腰围", "胸围", "臀围", "上臂围", "大腿围", "步数",
@@ -82,12 +82,12 @@ private fun SmallText(text: String, size: Int = 12) {
 }
 
 internal enum class CardSymbol(val drawable: Int, val background: Color) {
-    Activity(R.drawable.card_activity, Color(0xFFEDF5EF)),
-    Pulse(R.drawable.card_pulse, Color(0xFFEAF3F6)),
-    Training(R.drawable.card_training, Color(0xFFFAF1E7)),
-    Trend(R.drawable.card_trend, Color(0xFFEDF5EF)),
+    Activity(R.drawable.card_activity, Wash),
+    Pulse(R.drawable.card_pulse, Color(0xFFFCECEF)),
+    Training(R.drawable.card_training, Color(0xFFF0EDFC)),
+    Trend(R.drawable.card_trend, Wash),
     Food(R.drawable.card_food, Color(0xFFFAF1E7)),
-    Goal(R.drawable.card_goal, Color(0xFFEAF3F6))
+    Goal(R.drawable.card_goal, Wash)
 }
 
 @Composable
@@ -113,6 +113,11 @@ private fun Reading(value: Double?, unit: String) {
 
 @Composable
 fun HomeScreen(entries: List<Entry>) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Heading("AutoHealth")
+        QuickAddButton()
+    }
     val today = LocalDate.now()
     val todayHealth = remember(entries, today) {
         entries.filter { it.kind == Kind.Health && it.date == today && it.amount != null }
@@ -139,14 +144,14 @@ fun HomeScreen(entries: List<Entry>) {
     TrainingLoad(training, today)
 }
 
-private data class ActivityMetric(val name: String, val total: Total, val goal: Int, val unit: String, val color: Color)
+private data class ActivityMetric(val name: String, val total: Total, val goal: Int, val unit: String, val color: Color, val end: Color)
 
 @Composable
 private fun ActivityCard(today: LocalDate, steps: Double?, workouts: List<Entry>) {
     val metrics = listOf(
-        ActivityMetric("步数", Total(steps, false), 6000, "步", Color(0xFF319B65)),
-        ActivityMetric("训练时长", workouts.total { it.duration }, 30, "分钟", Color(0xFF328DC0)),
-        ActivityMetric("训练消耗", workouts.total { it.burn }, 300, "kcal", Color(0xFFEE8548))
+        ActivityMetric("步数", Total(steps, false), 6000, "步", Series.steps, Color(0xFF67C5FF)),
+        ActivityMetric("训练时长", workouts.total { it.duration }, 30, "分钟", Series.duration, Color(0xFFA59AFF)),
+        ActivityMetric("训练消耗", workouts.total { it.burn }, 300, "kcal", Series.energy, Color(0xFFFFB457))
     )
     val met = metrics.count { (it.total.value ?: 0.0) >= it.goal }
     Panel {
@@ -166,11 +171,15 @@ private fun ActivityCard(today: LocalDate, steps: Double?, workouts: List<Entry>
                         metrics.forEachIndexed { index, metric ->
                             val radius = (83 - index * 19) * scale
                             val stroke = Stroke(width = 14 * scale, cap = StrokeCap.Round)
-                            drawCircle(Color(0xFFEAF0EB), radius, center, style = stroke)
+                            drawCircle(metric.color.copy(alpha = .12f), radius, center, style = stroke)
                             val angle = (360.0 * (metric.total.value ?: 0.0) / metric.goal)
                                 .coerceIn(0.0, 360.0).toFloat()
-                            if (angle > 0f) drawArc(metric.color, -90f, angle, false,
-                                center - Offset(radius, radius), Size(radius * 2, radius * 2), style = stroke)
+                            if (angle > 0f) {
+                                val gradient = Brush.linearGradient(listOf(metric.color, metric.end),
+                                    center - Offset(radius, radius * .8f), center + Offset(radius, radius * .6f))
+                                drawArc(gradient, -90f, angle, false, center - Offset(radius, radius),
+                                    Size(radius * 2, radius * 2), style = stroke)
+                            }
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -192,7 +201,8 @@ private fun ActivityCard(today: LocalDate, steps: Double?, workouts: List<Entry>
                         Text(buildAnnotatedString {
                             append(current?.let { "${number(it)} ${metric.unit}" } ?: "未记录")
                             withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal)) {
-                                append(" / 目标 ${number(metric.goal.toDouble())} ${metric.unit}")
+                                append(" / 目标 ${number(metric.goal.toDouble())}")
+                                if (current == null) append("\u00a0${metric.unit}")
                             }
                             if (reached) append(" ✓")
                         }, modifier = Modifier.semantics {
@@ -258,7 +268,7 @@ private fun DailyLoadBars(dates: List<LocalDate>, strength: List<Entry>) {
                 SmallText(value?.let { number(it) } ?: "—", 10)
                 Box(Modifier.fillMaxWidth(.55f)
                     .height((32 * (value ?: 0.0) / peak).coerceAtLeast(1.0).dp)
-                    .background(Color(0xFF649679), RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
+                    .background(Series.load, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)))
                 SmallText("${date.dayOfMonth}日", 10)
             }
         }
@@ -294,7 +304,7 @@ fun DataScreen(
     Row(Modifier.fillMaxWidth().bringIntoViewRequester(top), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         Heading("数据")
-        if (tab == Kind.Health && metric == null) TextButton(onClick = { onNew(tab, today) }) { Text("记录健康") }
+        QuickAddButton()
     }
     Row(Modifier.fillMaxWidth().selectableGroup()) {
         Kind.entries.forEach { kind ->
@@ -424,7 +434,7 @@ private fun HealthTrend(rows: List<Entry>, today: LocalDate, metric: String,
         CardTitle("${metric}趋势", CardSymbol.Trend)
         PeriodSelector(days, setDays)
         SmallText("已记录 ${points.count { it.second != null }} 天")
-        LinePlot(points, metric, measures[metric].orEmpty(), selected) { chosenDate = it.toString() }
+        LinePlot(points, metric, measures[metric].orEmpty(), Series.health(metric), selected) { chosenDate = it.toString() }
         Box {
             TextButton(onClick = { dateMenu = true }) {
                 Text(selected?.let { "${it.format(dayFormat)} · 查看原始记录" } ?: "选择日期查看原始记录")
@@ -455,7 +465,7 @@ private fun HealthTrend(rows: List<Entry>, today: LocalDate, metric: String,
 
 @Composable
 private fun LinePlot(points: List<Pair<LocalDate, Double?>>, label: String, unit: String,
-                     selected: LocalDate? = null, onSelect: ((LocalDate) -> Unit)? = null) {
+                     seriesColor: Color, selected: LocalDate? = null, onSelect: ((LocalDate) -> Unit)? = null) {
     val values = points.mapNotNull { it.second }
     if (values.isEmpty()) {
         SmallText("暂无可绘制的记录", 13)
@@ -484,21 +494,21 @@ private fun LinePlot(points: List<Pair<LocalDate, Double?>>, label: String, unit
                 val bottom = size.height * .85f
                 val mid = (top + bottom) / 2
                 listOf(top, mid, bottom).forEach { y ->
-                    drawLine(Color(0xFFE8EBE9), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+                    drawLine(Rule, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 }
                 var previous: Offset? = null
                 points.forEachIndexed { index, point ->
                     val x = size.width * index / (points.size - 1).coerceAtLeast(1)
                     if (point.first == selected) {
-                        drawLine(chartGreen.copy(alpha = .45f), Offset(x, top), Offset(x, bottom), 2.dp.toPx())
+                        drawLine(seriesColor.copy(alpha = .45f), Offset(x, top), Offset(x, bottom), 2.dp.toPx())
                     }
                     val v = point.second
                     if (v == null) previous = null else {
                         val y = if (high == low) mid else bottom - ((v - low) / (high - low)).toFloat() * (bottom - top)
                         val dot = Offset(x, y)
-                        previous?.let { drawLine(chartGreen, it, dot, 3.dp.toPx(), StrokeCap.Round) }
-                        drawCircle(chartGreen, 3.5.dp.toPx(), dot)
-                        if (point.first == selected) drawCircle(chartGreen, 6.dp.toPx(), dot,
+                        previous?.let { drawLine(seriesColor, it, dot, 3.dp.toPx(), StrokeCap.Round) }
+                        drawCircle(seriesColor, 3.5.dp.toPx(), dot)
+                        if (point.first == selected) drawCircle(seriesColor, 6.dp.toPx(), dot,
                             style = Stroke(width = 1.5.dp.toPx()))
                         previous = dot
                     }
@@ -559,9 +569,9 @@ private fun PeriodSelector(days: Int, setDays: (Int) -> Unit) {
 }
 
 @Composable
-private fun SegmentedTabs(labels: List<String>, activeIndex: Int, change: (Int) -> Unit) {
+internal fun SegmentedTabs(labels: List<String>, activeIndex: Int, change: (Int) -> Unit) {
     val outer = RoundedCornerShape(12.dp)
-    Row(Modifier.fillMaxWidth().background(Color(0xFFEFF3EF), outer).padding(3.dp).selectableGroup(),
+    Row(Modifier.fillMaxWidth().background(Wash, outer).padding(3.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         labels.forEachIndexed { index, title ->
             val selected = index == activeIndex
@@ -580,7 +590,7 @@ private fun SegmentedTabs(labels: List<String>, activeIndex: Int, change: (Int) 
 private fun KpiPair(first: Pair<String, String>, second: Pair<String, String>) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(first, second).forEach { (label, value) ->
-            Column(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEEF5EE), RoundedCornerShape(13.dp))
+            Column(Modifier.weight(1f).fillMaxHeight().background(Wash, RoundedCornerShape(13.dp))
                 .padding(12.dp)) {
                 SmallText(label)
                 Text(value, color = Ink, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
@@ -632,7 +642,8 @@ private fun TrainingByMove(rows: List<Entry>, selected: String, setMove: (String
     Panel {
         CardTitle(if (aerobic) "单次时长" else "单次累计外部负重", CardSymbol.Trend)
         SmallText("最近 ${recent.size} 条", 11)
-        LinePlot(recent.map { it.date to if (aerobic) it.duration else it.volume }, name, unit)
+        LinePlot(recent.map { it.date to if (aerobic) it.duration else it.volume }, name, unit,
+            if (aerobic) Series.duration else Series.load)
     }
     Primary("记录训练", add)
     SectionTitle("动作记录")

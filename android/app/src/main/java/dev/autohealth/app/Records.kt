@@ -55,14 +55,7 @@ val healthMeasurementOrder: Comparator<Entry> =
 val Entry.measurementLabel: String
     get() = measuredTime?.let { "$date ${it.format(measurementTimeFormat)}" } ?: "$date（仅日期）"
 
-val exercises: Map<String, List<String>> = linkedMapOf(
-    "胸与推举" to listOf("杠铃卧推", "哑铃卧推", "上斜哑铃卧推", "俯卧撑"),
-    "背与拉力" to listOf("坐姿划船", "哑铃划船", "杠铃划船", "高位下拉", "引体向上"),
-    "腿与臀" to listOf("杠铃深蹲", "高脚杯深蹲", "罗马尼亚硬拉", "腿举", "臀推", "弓步蹲"),
-    "肩与手臂" to listOf("哑铃肩推", "侧平举", "哑铃弯举", "绳索下压"),
-    "核心" to listOf("卷腹", "死虫", "悬垂举腿"),
-    "有氧" to listOf("跑步", "快走", "骑行", "椭圆机", "游泳")
-)
+val exercises: Map<String, List<String>> = exerciseCatalog.mapValues { it.value.keys.toList() }
 val measures: Map<String, String> = linkedMapOf(
     "体重" to "kg", "体脂率" to "%", "腰围" to "cm", "胸围" to "cm", "臀围" to "cm",
     "上臂围" to "cm", "大腿围" to "cm", "瘦体重" to "kg", "步数" to "步", "睡眠时长" to "小时",
@@ -80,7 +73,8 @@ val Entry.valueLabel: String
         return when {
             isCardio -> "${fmt(requireNotNull(duration))} 分钟" + (distance?.let { " · ${fmt(it)} km" } ?: "")
             setDetails.isNotEmpty() -> "${setDetails.size} 组 · ${setDetails.sumOf { it.reps }} 次"
-            kind == Kind.Training -> "$value kg · ${sets ?: "—"} 组 × ${reps ?: "—"} 次"
+            kind == Kind.Training -> (if (amount == null) "负重待补" else "$value kg") +
+                " · ${sets ?: "—"} 组 × ${reps ?: "—"} 次"
             kind == Kind.Health -> "$value ${measures[measure] ?: "kg"}"
             else -> amount?.let { "$value kcal" } ?: "热量待补"
         }

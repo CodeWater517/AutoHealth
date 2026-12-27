@@ -362,7 +362,7 @@ def test_trusted_citations_after_private_notes(api, prompts):
 def test_rejected_supplement_not_streamed_or_saved(api, monkeypatch, unsafe):
     monkeypatch.setattr(gateway, "generate", lambda *a, **kw: iter([unsafe]))
     result = chat(api, "饮食")
-    assert "未生成额外建议" in result["answer"]
+    assert result["answer"].endswith("补一餐的份量和营养信息。[1]")
     if unsafe:
         assert unsafe not in result["answer"] and unsafe not in api.get("export").text
     assert api.get("ai/runs").json()["runs"][0]["fallback"] == "review"
@@ -376,7 +376,7 @@ def test_provider_failure_keeps_verified_facts_only(api, monkeypatch):
     monkeypatch.setattr(gateway, "generate", broken)
     add(api, "nutrition", "鸡蛋", protein=10)
     result = chat(api, "饮食")
-    assert "10 克" in result["answer"] and "未生成额外建议" in result["answer"]
+    assert "10 克" in result["answer"] and result["answer"].endswith("[1]")
     assert "坏的半句话" not in api.get("export").text
     assert "secret-provider-error" not in api.get("export").text
     assert api.get("ai/runs").json()["runs"][0]["status"] == "fallback"

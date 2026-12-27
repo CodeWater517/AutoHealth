@@ -26,7 +26,7 @@ class OfflineTest {
                 old.version = 1
             }
             val db = Room.databaseBuilder(context, HealthDatabase::class.java, name)
-                .addMigrations(HealthDatabase.migration1To2).build()
+                .addMigrations(HealthDatabase.migration1To2, HealthDatabase.migration2To3).build()
             try {
                 val batch = db.dao().prepare()
                 assertEquals(8L, batch.cursor)

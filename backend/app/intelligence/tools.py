@@ -9,6 +9,7 @@ from ..analytics import NUTRIENTS, nutrition_stats, total, training_stats
 from .coaching import goal_review, lifting, plan_review
 from .evidence import METHODS, PAPERS
 from .metrics import (
+    BASELINE,
     MEASURED,
     measured_series,
     personal_baseline,
@@ -56,7 +57,7 @@ def body_fat_log(data):
         "mean_percent": fmean(values.values()) if values else None,
     }
     if not values:
-        return Finding(metrics, "本期没有体脂率记录。无法单凭体重推算体脂率。")
+        return Finding(metrics, "本期没有体脂率记录。")
     day = max(values)
     return Finding(
         metrics,
@@ -81,7 +82,7 @@ def daily_steps(data):
         f"{len(values)} 天有步数记录，共 {fmt(metrics['total'])} 步，"
         f"记录日均 {fmt(metrics['mean'])} 步。",
         ("steps",),
-        ("每天取最后一条总数，漏戴和设备差异会影响比较。",),
+        ("每天取最后一次记录的总步数。",),
     )
 
 
@@ -108,13 +109,12 @@ def food_diary(data):
     text = (
         "。".join(labels) + "。"
         if labels
-        else ("没有已填的营养数值。可先补一餐的份量和营养信息，未填项会保留为空。")
+        else "本期还没有营养数据。可以先补一餐的份量和营养信息。"
     )
     return Finding(
         dict(summary, coverage=coverage, entries=len(data.foods)),
         text,
         ("diary",),
-        ("仅统计已填部分，可能漏记或估算有误。",) if labels else (),
     )
 
 
@@ -130,13 +130,12 @@ def protein_per_kg(data):
     text = (
         f"有 {len(matched)} 天同时记录体重和蛋白质，折算后平均为 {fmt(mean)} 克/千克/天。"
         if mean is not None
-        else "还不能按体重折算。请在同一天记录体重和饮食中的蛋白质克数。"
+        else "在同一天记录体重和蛋白质克数，就能换算每公斤体重的摄入量。"
     )
     return Finding(
         {"matched_days": len(matched), "mean_g_per_kg_day": mean},
         text,
         ("protein",),
-        ("漏餐会影响结果，不能据此判定摄入是否充足。",) if matched else (),
     )
 
 
@@ -201,10 +200,8 @@ def weight_trend(data):
         )
         text += f"（{fmt(percent)}%）。" if percent is not None else "。"
     else:
-        text += "前一等长时段没有读数，无法比较。"
-    if min(len(current), len(previous)) < data.window.days:
-        text += "记录不全，测量日差异会影响比较。"
-    return Finding(metrics, text + "短期体重波动无法说明脂肪增减。", ("weight",))
+        text += "上一时段没有体重记录。"
+    return Finding(metrics, text, ("weight",))
 
 
 def timed_activity(data):
@@ -232,7 +229,6 @@ def timed_activity(data):
         metrics,
         text + "。",
         ("activity",),
-        ("未区分中等和高强度，无法判断是否满足有氧活动指南。",),
     )
 
 
@@ -294,8 +290,15 @@ def strength_log(data):
     )
     if len(lines) > 3:
         text += f"另有 {len(lines) - 3} 个动作，可指定动作查看。"
-    text += "外负荷量按各组重量乘次数累加，不能据此判断力量或肌肉增长。"
+    text += "外负荷量按各组重量乘次数累加。"
     return Finding(metrics, text, ("volume", "resistance"))
+
+
+def comparison_papers(fields):
+    papers = ["activity_sleep"] if "睡眠时长" in fields else []
+    if set(fields) - {"睡眠时长"}:
+        papers.extend(("training_food", "diary"))
+    return tuple(papers)
 
 
 def training_day_comparison(data):
@@ -306,12 +309,11 @@ def training_day_comparison(data):
         for day in data.training_dates
         if data.window.start <= day + offset <= data.window.end
     }
-    stats, lines, papers = {}, [], []
+    stats, lines = {}, []
     for key in data.comparison_fields:
         if key == "睡眠时长":
             values = data.series(key)
             label, unit = key, "小时"
-            papers.append("activity_sleep")
         else:
             column = NUTRIENTS[key]
             meals = defaultdict(list)
@@ -320,7 +322,6 @@ def training_day_comparison(data):
                     meals[date.fromisoformat(meal["date"])].append(meal[column])
             values = {day: fsum(v) for day, v in meals.items()}
             label, unit = FOOD[key]
-            papers.extend(("training_food", "diary"))
         groups = {}
         means = []
         for name, dates in (
@@ -354,7 +355,7 @@ def training_day_comparison(data):
         },
         f"按{day_label}的训练记录分组，对应有记录 {len(training)} 天、未记录 {unlogged} 天。"
         + "".join(lines),
-        tuple(dict.fromkeys(papers)),
+        comparison_papers(data.comparison_fields),
         (METHODS["training_day_comparison"].limits,),
     )
 
@@ -369,6 +370,10 @@ def evidence_lookup(data):
             papers = [MEASURED[name][1] for name in data.measurements]
         if key == "recovery_signals" and data.signals:
             papers = ["sleep" if s == "睡眠时长" else "heart" for s in data.signals]
+        if key == "personal_baseline" and data.baseline_measures:
+            papers = [BASELINE[name][1] for name in data.baseline_measures]
+        if key == "training_day_comparison" and data.comparison_fields:
+            papers = comparison_papers(data.comparison_fields)
         references.update(dict.fromkeys(papers))
         ids = "、".join(f"PMID {PAPERS[p].pmid}" for p in dict.fromkeys(papers))
         lines.append(

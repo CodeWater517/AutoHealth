@@ -51,3 +51,21 @@ uv run --locked uvicorn app.main:app --host 127.0.0.1 --no-access-log
 - 训练天数按日期去重，场次按 sessionId 去重，未分组的每条训练单独计一次。逐组计算重量乘次数后加总，未分组的力量记录按重量乘组数乘次数。时长和距离分别从分钟、千米换算为秒、米。
 - 各营养字段分别对已知值求和，日均值只计算有该字段的日期。没有任何已知值时返回 null，明确记录的零值仍计入统计。
 - 体重和恢复指标分别取结束日前含当日的连续 7 天与再往前 7 天，从每天最后一条读数求均值。体重变化率以百分数表示。静息心率、心率变异性和睡眠时长返回两个均值、样本天数和两者之差，不填补缺失天数。
+
+## 可选智能教练
+
+`GET /ai/status` 返回已注册的 Agent、Skill、Tool 和证据版本，`GET /ai/evidence?tool=resting_energy` 可查公式与文献。`POST /ai/chat`、`POST /ai/parse` 和 `POST /ai/knowledge` 可显式传入布尔值 `local_only: true`，限制处理范围到自托管服务器。`POST /ai/analysis` 始终只读且不调用外部模型。
+
+`/ai/parse` 支持训练、饮食、计划及单项测量预览，`/ai/confirm` 接受用户确认或拒绝。计划跟踪沿用 `GET /ai/interventions`，可向 `POST /ai/interventions/{record_id}/feedback` 提交带独立操作 ID、版本及明确确认的反馈。请求示例、隐私边界与兼容性详见[架构和接口](../docs/backend-architecture.md)。
+
+Android 使用 `POST /ai/photo`。需安装 ai 或 siliconflow 依赖、配置视觉模型 `AI_PHOTO_MODEL` 或支持图文的主模型、设置 `AI_PHOTO_ENABLED=true`，并在单次请求中明确同意。返回一条临时草稿。手机预览确认后走原有同步接口。详见[照片记录](../docs/ai.md#照片记录)。
+
+本轮数据库版本仍为 `0002`。回退服务时保留原数据库结构，降至 `0001` 会删除教练表。见[回滚说明](../docs/backend-architecture.md#数据库与回滚)。
+
+在本目录运行离线评测。命令单独创建临时 SQLite 库和模拟供应商，不使用现有账号或模型密钥。可选的 `--simulate` 为 35–3653 天。
+
+```sh
+uv run --locked python -m evaluations --simulate 3653
+```
+
+完整矩阵和重放结果见[后端验收记录](../docs/backend-validation.md)，研发进度见[开发清单](../docs/TODO.md)。

@@ -30,6 +30,25 @@ LIFTS = (
     "高位下拉",
 )
 
+# Keep named variants distinct even when the requested variant has never
+# been logged. Matching a bare "卧推" inside "哑铃卧推" would reuse the wrong load.
+LIFT_MENTION = re.compile(
+    r"(?:(?:哑铃|杠铃|上斜|下斜|平板|坐姿|站姿|俯身|单臂|双臂|壶铃|绳索|器械|史密斯机?"
+    r"|窄距|宽距|反手|正手|弹力带|罗马尼亚|相扑|传统|直腿|单腿|高杠|低杠|前置)\s*){0,4}"
+    r"(?:" + "|".join(LIFTS) + r")机?"
+)
+
+
+def named_movements(text, names=()):
+    """Prefer the longest name at each mention, not across the whole question."""
+    labels = {match[0] for match in LIFT_MENTION.finditer(text)}
+    labels.update(name for name in names if name and name in text)
+    if not labels:
+        return ()
+    pattern = "|".join(map(re.escape, sorted(labels, key=len, reverse=True)))
+    return tuple(dict.fromkeys(re.findall(pattern, text)))
+
+
 SKILLS = {
     "day_comparison": Skill(
         (),
@@ -256,17 +275,33 @@ UNSUPPORTED = re.compile(
     r"(?:疲劳|恢复|准备度|健康|体能|受伤|伤病|疾病|患病|生病|心梗|糖尿病|猝死)"
     r"(?:程度|综合|指数|风险|准备度|度|的|打|评|几|多少){0,3}(?:分(?!析|享|布|段)|评分|指数|率|概率|可能性|风险|几率|打分)"
     r"|(?:打分|评分|预测|评估).{0,8}(?:患病|受伤|疾病|疲劳程度|健康分)"
+    r"|(?:健康|恢复|疲劳|准备度|体能).{0,14}(?:百分制|打个?分|评分|(?:几|多少)分(?!钟)|分数)"
+    r"|(?:癌症|患癌|心脏病|糖尿病|得病|生病|猝死|心梗|中风|疾病|患病|受伤).{0,6}(?:风险|概率|几率|可能性)"
     r"|(?:injury|disease|health|fatigue|readiness|recovery)(?:probability|risk|score|index)"
 )
 PRIVATE = re.compile(
-    r"[\w.+-]+@[\w.-]+\.\w+|(?<!\d)1[3-9]\d{9}(?!\d)|(?<!\d)\d{17}[\dx](?!\d)"
+    r"[\w.+-]@[\w.-]{1,253}\.\w+|(?<!\d)1[3-9]\d[ -]?\d{4}[ -]?\d{4}(?!\d)|(?<!\d)\d{17}[\dx](?!\d)"
     r"|bearer\s+\S+|(?:sk-|api[_ -]?key[=：:])\S{6,}|(?:身份证号|手机号|家庭住址|密码)\s*[:：]?\s*\S+",
     re.IGNORECASE,
 )
 
 
 def private_input(text):
-    return bool(PRIVATE.search(normalize("NFKC", text)))
+    value = re.sub(r"[\u200b-\u200f\ufeff]", "", normalize("NFKC", text))
+    return bool(PRIVATE.search(value))
+
+
+def prefers_local(text):
+    """Honor explicit privacy wording as an extra opt-out. The API flag is authoritative."""
+    compact = re.sub(r"[\s\u200b-\u200f\ufeff]", "", normalize("NFKC", text).lower())
+    return bool(
+        re.search(
+            r"(?:只|仅)(?:在|用)?(?:本地|本机|离线)|(?:本地|离线)(?:分析|处理|计算|模式)"
+            r"|(?:不(?:要|许|用|能)?|禁止|别|勿).{0,16}(?:联网|上传|外发|上云|发给.{0,4}模型|传给.{0,4}模型|调用.{0,4}模型)"
+            r"|offlineonly|localonly|do(?:not|n't)send",
+            compact,
+        )
+    )
 
 
 def safety_reply(text):
@@ -318,7 +353,7 @@ class Plan:
 # "今天" or "最近". A fresh topic always takes precedence over memory.
 FOLLOW_UP = re.compile(
     r"(?:那(?:么)?|再|请|能否|可以|能不能|能|帮我|说得|讲得){0,4}"
-    r"(?:上周|这周|本周|上个?月|本月|[和跟]上周相?比|前天|昨天|今天|最近|上次|具体|详细|继续|展开|说说|解释|为什么|为啥|怎么办|怎么改|怎么调整|然后|还有|对比|比较|这个动作|它|这个|刚才|上一条|(?:近|最近|过去)\s*[零一二两三四五六七八九十百\d]+\s*(?:天|周|星期))"
+    r"(?:上周|这周|本周|上个?月|本月|[和跟]上周相?比|前天|昨天|昨日|昨晚|前晚|今天|最近|上次|具体|详细|继续|展开|说说|解释|为什么|为啥|怎么办|怎么改|怎么调整|然后|还有|对比|比较|这个动作|它|这个|刚才|上一条|(?:近|最近|过去)\s*[零一二两三四五六七八九十百\d]+\s*(?:天|周|星期|个?月))"
     r"(?:的|和上周比|相比|怎么样|如何|讲讲|说说|一点|一下|点|一些|建议|还有吗|呢|吗|吧|啊|了|[？?！!。，, ]){0,8}"
 )
 PER_KG = re.compile(
@@ -526,9 +561,10 @@ def choose(text, mode, today, *, previous=None, planning=False):
         nutrients = nutrients or tuple(previous.get("nutrients") or ())
         measurements = measurements or tuple(previous.get("measurements") or ())
     if "baseline" in keys:
-        baseline.extend(signals)
-        if follow and not baseline:
-            baseline = previous.get("baseline_measures") or []
+        if follow:
+            baseline = list(previous.get("baseline_measures") or ())
+        else:
+            baseline.extend(signals)
     comparison_fields = ()
     lag = 0
     if follow and "day_comparison" in keys:
@@ -573,5 +609,7 @@ def choose(text, mode, today, *, previous=None, planning=False):
             evidence_for=plan.tools,
             measurements=measurements,
             signals=signals,
+            baseline_measures=plan.baseline_measures,
+            comparison_fields=plan.comparison_fields,
         )
     return plan

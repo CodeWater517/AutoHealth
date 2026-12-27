@@ -70,7 +70,7 @@ internal fun CoachLab(alternative: Boolean, back: () -> Unit) {
         if (notice.isNotEmpty()) Text(notice, color = Muted)
         Panel {
             SectionTitle("添加资料")
-            Text("仅导入你有权使用的文字。配置向量模型后，资料将发给该模型建立索引。", color = Muted)
+            Text("启用向量检索时，资料将发送给向量模型建立索引。", color = Muted)
             DraftTextField("标题", title, { title = it.take(200) })
             DraftTextField("来源或网址", source, { source = it.take(500) })
             OutlinedTextField(text, { text = it.take(10000) }, label = { Text("资料正文") }, minLines = 3, maxLines = 6)
@@ -83,7 +83,7 @@ internal fun CoachLab(alternative: Boolean, back: () -> Unit) {
         }
         if (alternative) Panel {
             SectionTitle("对比模型")
-            Text("问题及相关资料将分别发送给主模型和备用模型，计为两次调用。", color = Muted)
+            Text("主模型和备用模型各接收一次问题和相关资料。", color = Muted)
             DraftTextField("对比问题", query, { query = it.take(1000) })
             Button(enabled = !busy && query.isNotBlank(), onClick = {
                 launchJob {

@@ -19,7 +19,11 @@ init.sh 拒绝覆盖已有配置。将 infra/.env 中的 ADMIN_USERNAME 和 ADMI
 
 编辑 infra/.env，设置 DOMAIN 为解析到该主机的完整域名（无协议、路径、端口，检查 IPv6 记录）。启用公网前完成备份演练。执行 `bash infra/deploy.sh public`，再从外网验证 HTTPS /healthz、未登录 /api/v1/export 返回 401、登录与同步。证书保存在独立命名卷。切回 internal 会停止 Caddy。部署失败时检查 `docker compose -f infra/compose.yaml --profile public --profile worker ps` 和对应服务的日志。端口栏仅有 5432/tcp 表示镜像声明端口，宿主机不应出现到 5432 的映射。
 
-可选设置 INSTALL_AI=true 安装锁定的 ai 依赖，另设 ENABLE_WORKER=true 启动后台进程。模型参数为 AI_MODEL、AI_API_KEY、AI_BASE_URL、AI_EMBED_MODEL、AI_ALT_MODEL、AI_ALT_API_KEY、AI_ALT_BASE_URL。默认均空。启用前核实数据出境和用户授权。worker 使用 on-failure，宿主机重启后检查并按需执行 `docker compose -f infra/compose.yaml --profile worker up -d --no-build worker`。其健康检查只验证数据库连通。容器内存上限合计 1280 MiB，启用 worker 时 1664 MiB。观察 docker stats、系统剩余内存和磁盘，避免在小主机并发构建和执行恢复演练。
+可选设置 INSTALL_AI=true 安装锁定的 ai 依赖，另设 ENABLE_WORKER=true 启动后台进程。模型参数为 AI_MODEL、AI_API_KEY、AI_BASE_URL、AI_EMBED_MODEL、AI_ALT_MODEL、AI_ALT_API_KEY、AI_ALT_BASE_URL。默认均空。启用前核实数据出境和用户授权。
+
+硅基流动可用 `INSTALL_AI=siliconflow` 构建轻量镜像，设置 `AI_BASE_URL=https://api.siliconflow.cn/v1`。图片记录可单独设置同供应商的 `AI_PHOTO_MODEL`，留空时需主模型支持图文输入。确认照片处理、留存范围和费用后再设 `AI_PHOTO_ENABLED=true` 并重新创建 API 容器。默认关闭，停用后仍可在手机上看图填写。使用已登录账号核对 `GET /api/v1/ai/status` 中的 `photo`，再用合成照片验证一次，开关本身无法验证供应商能力。详见[照片记录](../docs/ai.md#照片记录)。
+
+worker 使用 on-failure，宿主机重启后检查并按需执行 `docker compose -f infra/compose.yaml --profile worker up -d --no-build worker`。其健康检查只验证数据库连通。容器内存上限合计 1280 MiB，启用 worker 时 1664 MiB。观察 docker stats、系统剩余内存和磁盘，避免在小主机并发构建和执行恢复演练。
 
 ## 每日加密备份
 

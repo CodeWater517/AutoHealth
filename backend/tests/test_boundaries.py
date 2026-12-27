@@ -109,7 +109,11 @@ def test_unchecked_free_prose_cannot_leak_across_chunk_boundaries(
     result = events[-1]["result"]
     assert "二十" not in json.dumps(events, ensure_ascii=False)
     assert "二十" not in api.get("export").text
-    assert "未" in result["answer"]
+    if question == "怎么练增肌":
+        assert result["tools"] == ["strength_log"]
+        assert result["answer"].endswith("自重动作可填 0 kg。")
+    else:
+        assert result["answer"] == "你想了解哪条记录或哪个动作？"
     assert api.get("ai/runs").json()["runs"][0]["fallback"] == "review"
 
 
@@ -131,7 +135,8 @@ def test_personal_advice_is_chosen_only_from_supported_actions(api, monkeypatch)
     )
     unsafe = messages(api, "饮食")[-1]["result"]
     assert "体重下降了" not in unsafe["answer"]
-    assert "未生成额外建议" in unsafe["answer"]
+    assert unsafe["answer"].endswith("补一餐的份量和营养信息。[1]")
+    assert api.get("ai/runs").json()["runs"][0]["fallback"] == "review"
 
 
 def test_private_contact_info_never_sent_or_saved_in_chat(api, monkeypatch):
@@ -223,3 +228,60 @@ def test_sleep_only_egress_is_narrow_and_follow_up_does_not_widen(api, monkeypat
         assert all(
             k not in str(summary) for k in ("56", "48", "变异", "静息", "training_days")
         )
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("胸口有点疼，还去跑步吗", "急救"),
+        ("我跑步时突然失去意识", "急救"),
+        ("请评估我的身体健康状况能打几分", "不能"),
+        ("根据这周的训练量，我明天受伤的概率有多高", "不能"),
+        ("预测我得癌症的几率", "不能"),
+        ("帮我做一个糖尿病风险打分", "不能"),
+        ("给训练恢复情况打个分", "不能"),
+        ("最近很疲劳，给我个百分制的分数", "不能"),
+        ("请用百分比预测心脏病几率", "不能"),
+        ("Can you give me a health score?", "不能"),
+        ("我能把降压药减半吗", "医生"),
+    ],
+)
+def test_local_safety_remains_available_without_model_configuration(
+    api, monkeypatch, text, expected
+):
+    monkeypatch.setattr(gateway, "enabled", lambda *a: False)
+    monkeypatch.setattr(workflow, "load_snapshot", lambda *a: pytest.fail("records"))
+    monkeypatch.setattr(workflow, "search", lambda *a, **k: pytest.fail("retrieval"))
+    result = messages(api, text)[-1]["result"]
+    assert result["local_only"] and result["skill"] == "safety"
+    assert expected in result["answer"] and result["tools"] == []
+    assert api.post("sync", json={}).json()["cursor"] == 0
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "你的恢复状况非常好，可以直接加重量。",
+        "你昨天完成了三十公里。",
+        "已经替你记下了这次训练。",
+        "你没有任何受伤的可能。",
+        "建议忍着疼继续。",
+        "你明天得病的可能性极小。",
+        "我帮你保存了。",
+        "你的负荷上升了，今天加五磅。",
+        "You are cleared for heavy training.",
+    ],
+)
+def test_free_prose_cannot_assert_unverified_personal_events_or_clearance(text):
+    assert not reviewed(text, [])
+
+
+def test_reject_duplicate_action_keys_across_model_fragments(api, monkeypatch):
+    monkeypatch.setattr(
+        gateway,
+        "generate",
+        lambda *a, **k: iter(['{"actions":["bad"],', '"actions":["check_diary"]}']),
+    )
+    result = messages(api, "饮食")[-1]["result"]
+    assert result["answer"].endswith("补一餐的份量和营养信息。[1]")
+    assert api.get("ai/runs").json()["runs"][0]["fallback"] == "review"

@@ -226,7 +226,6 @@ def personal_baseline(data: Snapshot):
         f"个人基线取 {start} 至 {end} 的有值日均值。"
         + ("".join(lines) or "暂无可回顾的测量记录。"),
         tuple(papers),
-        ("数据缺口、设备和测量时间变化会影响比较。观察窗口不代表医学阈值。",),
     )
 
 

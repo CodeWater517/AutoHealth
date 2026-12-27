@@ -69,7 +69,7 @@ def open_app():
 
 
 def build():
-    print("正在编译体验版…")
+    print("正在编译 AutoHealth…")
     sp.run(
         [
             "./gradlew",
@@ -116,7 +116,7 @@ def run():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print("体验环境已启动。请切换到模拟器窗口。")
+        print("AutoHealth 已启动。请切换到模拟器窗口。")
         return
     print("1/3  正在启动本机测试库和 HTTPS 服务…")
     server = sp.Popen(
@@ -163,7 +163,7 @@ def run():
         raise RuntimeError("等待 Android 启动超时")
     if not is_pixel():
         raise RuntimeError("设备名称与专用模拟器不符，已取消安装。")
-    print("3/3  正在打开 AutoHealth 体验版…")
+    print("3/3  正在打开 AutoHealth…")
     device("reverse", "tcp:18443", "tcp:18443")
     device("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     device("shell", "wm", "dismiss-keyguard", check=False)
@@ -174,7 +174,7 @@ def run():
     ).startswith(digest):
         result = device("install", "-r", str(apk), timeout=120)
         if "Success" not in result:
-            raise RuntimeError("安装体验版失败 " + result)
+            raise RuntimeError("安装 AutoHealth 失败 " + result)
     device("shell", "am", "force-stop", package)
     device(
         "shell",

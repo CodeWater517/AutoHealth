@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f7fb">
+<title>AutoHealth 功能一览</title>
+<style>
+  :root {
+    --paper: #f4f7fb;
+    --ink: #1e2a3a;
+    --text: #334964;
+    --muted: #586b82;
+    --accent: #235fa5;
+    --selection: #dfeeff;
+    --line: #dce5f0;
+    --margin: clamp(1.125rem, 5vw, 3.5rem);
+    font: 100%/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    scroll-padding-top: 2rem;
+  }
+  * { box-sizing: border-box }
+  body, h1, h2, dl, dd, p { margin: 0 }
+  body { padding: 0 var(--margin) 12vh; overflow-wrap: anywhere }
+  header, .reader { max-width: 61rem; margin: auto }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6rem 1rem;
+    padding: clamp(1.8rem, 5vw, 3.75rem) 0 1.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  h1, h2 { font-weight: 650; line-height: 1.35; text-wrap: balance }
+  h1 { display: flex; align-items: center; gap: .65rem; font-size: 2rem; letter-spacing: -.025em }
+  header p, nav { font-size: 1rem; color: var(--muted) }
+  header p { font-variant-numeric: tabular-nums }
+  svg { width: 1.25em; height: 1.25em; flex: none; display: block; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.75 }
+  h1 svg { color: var(--accent); width: 1.34em; height: 1.34em; stroke-width: 4.5 }
+  .reader { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: clamp(3rem, 7vw, 5.75rem); padding-top: 2.25rem }
+  nav { position: sticky; top: 2rem; align-self: start; max-height: calc(100dvh - 4rem); overflow: auto }
+  nav button { display: none }
+  nav a, nav button { -webkit-tap-highlight-color: transparent }
+  nav button:active { opacity: .7 }
+  #contents { display: grid; gap: .22rem }
+  #contents a {
+    min-height: 2.875rem;
+    padding: .55rem .9rem;
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    color: inherit;
+    line-height: 1.5;
+    border-radius: .8rem;
+    text-decoration: none;
+    transition: background-color .18s, color .18s;
+  }
+  #contents hr { width: calc(100% - 1.8rem); margin: .75rem auto; border: none; border-top: 1px solid var(--line) }
+  @media (hover:hover) { #contents a:hover { color: var(--accent); background: #e8f2fe } }
+  #contents a[aria-current] { background: var(--selection); color: var(--accent); font-weight: 600 }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+  main { font-size: 1.125rem }
+  section { padding-top: .3rem }
+  section + section { margin-top: 2.1rem; padding-top: 2.1rem; border-top: 1px solid var(--line) }
+  h2 { font-size: 1.5rem; margin-bottom: 1.35rem }
+  h2:focus { outline: none }
+  dl { display: grid; gap: 1.15rem }
+  dl div { display: grid; grid-template-columns: 7em 1fr; column-gap: 1.1em; align-items: baseline }
+  dd a { color: var(--accent); text-underline-offset: .15em }
+  dt { font-weight: 600; color: var(--accent) }
+  dd { color: var(--text); text-wrap: pretty }
+  @media (max-width: 54rem) {
+    :root { scroll-padding-top: 4.6rem }
+    .reader { display: block; padding-top: 0 }
+    header { padding-bottom: 1rem }
+    nav { position: static; margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); max-height: none; border-bottom: 1px solid var(--line) }
+    #contents { grid-template-columns: 1fr 1fr; padding: .6rem 0 }
+    #contents hr { display: none }
+    .enhanced nav { position: sticky; top: 0; background: var(--paper); overflow: visible; z-index: 1 }
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .enhanced nav { background: rgba(244,247,251,.92); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px) }
+    }
+    .enhanced nav button {
+      display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 3.35rem;
+      border: 0; padding: 0; font: inherit; color: var(--accent); background: transparent; cursor: pointer;
+    }
+    #location { margin-left: auto; color: var(--ink); font-weight: 600 }
+    button svg:last-child { width: 1em; transition: transform .2s }
+    button[aria-expanded="true"] svg:last-child { transform: rotate(180deg) }
+    .enhanced #contents {
+      position: absolute; top: 100%; left: 0; right: 0;
+      padding: .6rem var(--margin) 1rem;
+      background: var(--paper); box-shadow: 0 1rem 2rem #1e2a3a12;
+      border-bottom: 1px solid var(--line); max-height: calc(90dvh - 3.35rem); overflow-y: auto;
+    }
+    .enhanced [aria-expanded="false"] + #contents { display: none }
+    main { padding-top: 1.45rem }
+  }
+  @media (max-width: 40rem) {
+    h1 { font-size: clamp(1.4rem, 6.8vw, 1.8rem); gap: .4rem }
+    h2 { margin-bottom: 1.15rem }
+    dl div { display: block }
+    dt { margin-bottom: .24rem }
+    #contents a { padding-inline: .45rem; gap: .5rem }
+  }
+  @media screen {
+    header, main, nav { container-type: inline-size }
+    @container (width < 29em) {
+      dl div { display: block }
+      dt { margin-bottom: .24rem }
+    }
+    @container (width < 20em) {
+      #contents { grid-template-columns: 1fr }
+    }
+    @container (width < 16em) {
+      h1 svg, #location { display: none }
+      h1 { font-size: 1.3rem }
+      button svg:last-child { margin-left: auto }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+  @media print {
+    :root { font-size: 10pt; background: white }
+    nav { display: none }
+    header { padding: 0 0 1rem }
+    body { padding: 0 }
+    .reader { display: block; padding-top: 1rem }
+    h2 { break-after: avoid }
+    section + section { margin-top: 1.2rem; padding-top: 1rem }
+    dl { display: block }
+    dl div { break-inside: avoid; display: grid; margin-top: .55rem }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <svg viewBox="24 26 60 60" aria-hidden="true">
+      <path fill="#dfeeff" stroke="none" d="M54 78C47 72 29 60 29 46C29 32 44 27 54 38C64 27 79 32 79 46C79 60 61 72 54 78Z"/>
+      <path d="M28 53H44L49 45L56 62L62 50L65 53H80"/>
+    </svg>
+    AutoHealth 功能一览
+  </h1>
+  <p>Android 签名版 · 私人部署 · <time datetime="2026-12-27">2026.12.27</time> 核对</p>
+</header>
+<div class="reader">
+  <nav aria-label="功能目录">
+    <button type="button" aria-controls="contents" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
+      目录 <span id="location"></span>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7 6 6 6-6"/></svg>
+    </button>
+    <div id="contents">
+      <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z"/></svg>首页</a>
+      <a href="#data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15V9M12 15V4M18 15v-5"/></svg>数据</a>
+      <a href="#coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-8 8H4l1.1-4A8 8 0 1 1 20 12zM8 11h8M8 14h5"/></svg>AI 教练</a>
+      <a href="#profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM4 21v-2a8 6 0 0 1 16 0v2"/></svg>我的</a>
+      <a href="#settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>我的 · 设置</a>
+      <hr>
+      <a href="#server"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h1m-1 10h1"/></svg>后端扩展</a>
+      <a href="#status"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>验证与限制</a>
+    </div>
+  </nav>
+  <main>
+    <section aria-labelledby="home">
+      <h2 id="home" tabindex="-1">今日活动与训练概览</h2>
+      <dl>
+        <div><dt>快速记录</dt><dd>在首页、数据、AI 教练或我的主页面，点右上角「＋」记录饮食、训练或健康指标。也可以拍照或从相册选一张图。</dd></div>
+        <div><dt>今日活动</dt><dd>首页进度环从外到内依次显示步数、训练时长和训练消耗。应用的固定目标分别为 6,000 步、30 分钟和 300 千卡。</dd></div>
+        <div><dt>身体指标</dt><dd>显示今天最新记录的体重、体脂率、静息心率和睡眠时长。</dd></div>
+        <div><dt>训练概览</dt><dd>查看训练天数和力量训练累计负重。近 7 天按日展示，近 30 天按周汇总。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="data">
+      <h2 id="data" tabindex="-1">健康、训练与饮食</h2>
+      <dl>
+        <div><dt>记录与补录</dt><dd>三类记录都能选日期、加备注、预览后保存。已有记录可修改或删除。编辑期间原内容发生变化时需要重新核对。删除会同步到其他设备。</dd></div>
+        <div><dt>健康趋势</dt><dd>可记录体重、体脂率、瘦体重、腰围等 14 项指标。近 7 天或 30 天的趋势图取每天最后一次测量，点选日期可查当天全部原始记录。</dd></div>
+        <div><dt>动作库</dt><dd>「＋ → 记录训练」可选 6 组 56 个动作，支持搜部位、器械和别名，也可自定义。能套用最近动作、同名历史或已采纳的力量计划。</dd></div>
+        <div><dt>力量训练</dt><dd>各组相同时只填一次，负重可留空。逐组填写时可复制、修改和勾选，只保存已完成的组。多个动作可归入当天同一场训练。</dd></div>
+        <div><dt>有氧训练</dt><dd>跑步、动感单车、游泳等 12 项预设可记录时长，选填距离与消耗。套用上次记录时不复制消耗。</dd></div>
+        <div><dt>训练历史</dt><dd>按日期看当天的动作、总时长和消耗。按动作看最高负重或最长时长，以及最近 8 条记录的变化。</dd></div>
+        <div><dt>食物库</dt><dd>「＋ → 记录饮食 → 从食物库选择」可离线搜索 8 类 96 种食物。点「＋」加一份，点食物改份量、克数或毫升。多项合为一餐，估算值可修改。</dd></div>
+        <div><dt>饮食</dt><dd>可复用最近或常吃的一餐，也能只填餐名。当天汇总热量、蛋白质、碳水和脂肪，近 7 天可逐日对照热量与蛋白质。缺失值不按零计算。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="coach">
+      <h2 id="coach" tabindex="-1">本机回顾与在线教练</h2>
+      <dl>
+        <div><dt>输入消息</dt><dd>进入 AI 教练，输入框悬浮在贴底导航上方。可打字、用系统语音服务转写后修改、拍照或从相册选图。系统服务的联网方式由手机决定。</dd></div>
+        <div><dt>随手记</dt><dd>在本机回顾或在线「对话」中直接输入「昨天体重 70.5 kg」「昨晚跑了五公里，用了二十八分钟」等简短描述，手机可直接生成单条草稿，核对后再保存。</dd></div>
+        <div><dt>补充记录</dt><dd>在本机回顾或在线「对话」中发送「负重改成 65 公斤」或「备注：今天有点累」，再搜索并选择原条目。不明确的修改可对照原文或图片手填，确认后更新原记录。</dd></div>
+        <div><dt>补充餐食</dt><dd>发送「还有一根香蕉」，再选择未经手改的食物库组合。食物、单位和数量明确时会重算整餐供核对。可附图对照修改。</dd></div>
+        <div><dt>照片记录</dt><dd>「＋ → 拍照记录」默认记饮食。「AI 教练 → 对话」发图时自动判断类型，也可自己选。可补充「午餐，米饭只吃了半碗」或「只记体重」。点「同意并识别」后发送图文，核对并保存一条草稿。也可点「对照填写」手填。</dd></div>
+        <div><dt>识别内容</dt><dd>一餐的菜品和份量合并估算，包装营养表需补充实际食用量。训练截图转录一个动作或一项有氧运动，健康截图转录一个明确读数。保存记录不附原图。</dd></div>
+        <div><dt>本机回顾</dt><dd>在「快捷提问」中查看训练、体重或记录计划。也可直接询问今日饮食和某个动作的历史。</dd></div>
+        <div><dt>在线问答</dt><dd>进入「AI 教练 → 对话」可直接提问，也可切换到周报、记训练或记饮食。点右上角「⋮」可切换模式。在线模式下点「数据使用说明」查看发送给模型供应商的内容。</dd></div>
+        <div><dt>教练代录</dt><dd>点在线教练页顶部的「对话」，切换到「记健康」「记训练」「记饮食」或「做计划」。匹配版本的服务器会返回预览，可确认或拒绝。</dd></div>
+        <div><dt>资料与评估</dt><dd>在在线教练右上角「⋮」导入文字资料、查看用量和运行状态。统计结果直接显示在对话中，额外建议通过核对后才会显示。可对比已配置的两种模型，查看计划采纳前后各 7 天的训练天数。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="profile">
+      <h2 id="profile" tabindex="-1">身体档案与计划</h2>
+      <dl>
+        <div><dt>身体档案</dt><dd>编辑昵称、身高、出生日期、性别和工作日活动方式，查看最近的身体测量。</dd></div>
+        <div><dt>目标计划</dt><dd>可选增肌、维持体重或体能提升，分别对应训练后补录、体重周回顾和有氧时长回顾。</dd></div>
+        <div><dt>训练计划</dt><dd>填写动作、组数、次数和可选重量，保存为草稿后可采纳或归档。修改后重新保存为草稿，保留历史训练记录。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="settings">
+      <h2 id="settings" tabindex="-1">同步、设备与提醒</h2>
+      <dl>
+        <div><dt>离线记录</dt><dd>首次登录需联网。之后可离线记录，恢复网络后自动同步。退出登录会保留本机记录。</dd></div>
+        <div><dt>账号与同步</dt><dd>查看待同步数量和上次同步时间，也可立即同步。两台设备改了同一条记录时，可比较两个版本，选择保留本机或采用服务器版本。</dd></div>
+        <div><dt>数据导出</dt><dd>导出服务器上的明文 JSON，含历史版本和删除标记。尚未同步的本机记录不在文件里。</dd></div>
+        <div><dt>手环与体脂秤</dt><dd>设备配套应用先向 Health Connect 写入。在「手环、手表与体脂秤」授权后，可预览今天和此前 7 天的体重、体脂率、瘦体重、日均心率、静息心率、血氧、心率变异性、步数和睡眠时长。</dd></div>
+        <div><dt>自动导入</dt><dd>系统支持且单独允许后台读取后，「自动导入」每小时尝试一次，也可点「立即采集」。疑似重复项留待预览。关闭或退出账号会停止任务，已保存的记录保留。</dd></div>
+        <div><dt>设备运动</dt><dd>可读取跑步、骑行等 10 类已结束的有氧运动。距离与活动消耗需来源提供并授权。力量动作仅供手动核对，每段暂按一组，默认不选，不推测负重。</dd></div>
+        <div><dt>恢复趋势</dt><dd>对比近 7 天和此前 7 天的静息心率、心率变异性与睡眠时长。只计算已同步且有测量的日期。</dd></div>
+        <div><dt>本机提醒</dt><dd>体重、饮食和训练可分别设置每日提醒时间。需开启通知权限，系统省电可能推迟提醒。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="server">
+      <h2 id="server" tabindex="-1">后端扩展</h2>
+      <dl>
+        <div><dt>多项分析</dt><dd>一个问题可同时回顾训练、睡眠和饮食。同一会话和模型下，30 分钟内的明确追问可沿用上一轮的动作和时段。</dd></div>
+        <div><dt>独立分析</dt><dd>通过接口在自托管服务器上计算，无需模型，也不写入问答历史。可比较两个时段、对照此前 28 天的个人基线，或比较有无训练记录的日期。</dd></div>
+        <div><dt>指标与依据</dt><dd>可查跑步配速、逐组 RPE、睡眠波动、每公斤体重的蛋白质摄入、腰臀比、BMI 和静息能量估算等。支持查询 19 项计算方法和 21 篇文献。</dd></div>
+        <div><dt>文字录入</dt><dd>接口可指定只在自托管服务器解析单条测量、训练或饮食。这个选项与手机上离线生成的草稿分别处理。</dd></div>
+        <div><dt>计划跟踪</dt><dd>可复用近 14 天的一次力量训练生成计划草稿。确认采纳后，从次日起观察 7 天，按同名动作核对记录。顺利、太轻松、太难、未尝试或不适等反馈需通过接口提交。反馈不适后，教练会暂停生成新计划。</dd></div>
+        <div><dt>资料检索</dt><dd>服务器可导入文本型 PDF、Markdown 和 HTML，按关键词检索。配置向量模型后还可按语义检索，资料片段可能发给供应商。</dd></div>
+        <div><dt>自动周报</dt><dd>需单独启用后台任务和主模型。每周日北京时间 20 点后尝试生成，结果保存在教练历史中。</dd></div>
+        <div><dt>私有部署</dt><dd>支持单用户登录、HTTPS 访问、增量同步、重复提交去重、加密备份和数据库恢复。</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="status">
+      <h2 id="status" tabindex="-1">验证与限制</h2>
+      <dl>
+        <div><dt>版本</dt><dd>正式后端已更新。新版 Android 签名包已在专用 Android 虚拟设备上安装，包含「＋」、预设库、设备自动导入和教练图文输入，尚未公开分发。</dd></div>
+        <div><dt>正式连接</dt><dd>已用签名包通过公网 HTTPS 登录并同步。在「我的 → 设置 → 账号与同步」可查看服务器、上次同步时间和待同步条数。私人服务器已接入硅基流动，文字对话和照片识别均已启用。</dd></div>
+        <div><dt>模拟器验证</dt><dd>已验证离线保存、重试、冲突、导出、组合饮食、逐组训练、教练补录、相机和相册。Health Connect 用合成数据验证授权、后台采集、去重和人工修改保护。隔离测试覆盖图片授权和拒绝路径。另用硅基流动实测了文字对话、餐食文字、跑步和体重读数样例。</dd></div>
+        <div><dt>应用截图</dt><dd><a href="input-preview.html">查看数据输入实测</a>，包括快速记录、食物份量、逐组训练、设备预览和教练补录。</dd></div>
+        <div><dt>同步与升级</dt><dd>公网空同步已通过。隔离测试中后端回放了 3,653 天的合成记录。新版会升级手机本地数据库，旧版客户端无法直接读取升级后的数据库。</dd></div>
+        <div><dt>原型预览</dt><dd>打开<a href="../prototypes/AutoHealth-Colors.html">单屏原型</a>，点右上角「＋」试用食物库、逐组训练和健康记录。「AI 教练」的输入框悬浮在贴底导航上方，可以输入文字或选图对照填写。通过本机 HTTP 服务打开时，保存 HTML 后自动刷新。</dd></div>
+        <div><dt>开发进度</dt><dd>本轮已完成 10 项，另有 4 项待实拍或真机验证。单屏原型下方的「正在完善」「待验证」「已完成」可分别展开，「已完成」默认收起。点击带箭头的条目可查看对应界面，在线功能请在 Android 签名包中使用。</dd></div>
+        <div><dt>预览限制</dt><dd>「我的 → 手环、手表与体脂秤」使用模拟数据。网页语音入口提供可选短句，图片留在浏览器内。手动刷新会重置预览记录。</dd></div>
+        <div><dt>新版配色</dt><dd>Android 签名版采用晴空蓝主题。首页活动环用蓝色表示步数、紫色表示训练时长、橙色表示训练消耗。配色随版本生效，手机端没有换色入口。</dd></div>
+        <div><dt>待验证</dt><dd>真机移动网络、厂商手表和体脂秤写入、长时间后台调度、语音服务及复杂实拍餐食的份量估算仍待验证。</dd></div>
+        <div><dt>功能边界</dt><dd>长期记忆仅有接口，尚未实现自动学习。计划回顾只核对记录和主动反馈，不推算执行率、受伤概率或疾病风险。</dd></div>
+      </dl>
+    </section>
+  </main>
+</div>
+<script>
+  const nav = document.querySelector('nav');
+  const toggle = nav.querySelector('button');
+  const label = document.getElementById('location');
+  const links = [...nav.querySelectorAll('a')];
+  const headings = links.map(link => document.querySelector(link.hash));
+  const small = matchMedia('(max-width: 54rem)');
+  let current = -1;
+  function updateSection() {
+    const line = (small.matches ? nav.offsetHeight : 0) + innerHeight * .14;
+    let index = 0;
+    headings.forEach((heading, i) => {
+      if (heading.getBoundingClientRect().top <= line) index = i;
+    });
+    if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) index = headings.length - 1;
+    if (index === current) return;
+    if (current !== -1) links[current].removeAttribute('aria-current');
+    current = index;
+    links[index].setAttribute('aria-current', 'location');
+    label.textContent = links[index].textContent;
+  }
+  function closeMenu() { toggle.setAttribute('aria-expanded', 'false') }
+  toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') !== 'true');
+  });
+  links.forEach((link, i) => link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    closeMenu();
+    headings[i].focus({ preventScroll: true });
+  }));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      closeMenu();
+      toggle.focus();
+    }
+  });
+  for (const type of ['click', 'focusin']) {
+    document.addEventListener(type, event => {
+      if (!nav.contains(event.target)) closeMenu();
+    });
+  }
+  small.addEventListener('change', closeMenu);
+  document.documentElement.classList.add('enhanced');
+  addEventListener('scroll', updateSection, { passive: true });
+  addEventListener('resize', updateSection);
+  updateSection();
+</script>
+</body>
+</html>

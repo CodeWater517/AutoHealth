@@ -1,3 +1,5 @@
 <resources>
-    <color name="icon_green">#224F3C</color>
+    <color name="brand_accent">#235FA5</color>
+    <color name="brand_wash">#DFEEFF</color>
+    <color name="app_background">#F4F7FB</color>
 </resources>

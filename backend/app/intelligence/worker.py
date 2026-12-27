@@ -36,21 +36,34 @@ def tick(engine, now):
             or state.get("until", 0) > now.timestamp()
         ):
             return False
+        attempt = state["attempt"] + 1
         job.content = {
-            "attempt": state["attempt"] + 1,
+            "attempt": attempt,
             "until": (now + timedelta(minutes=15)).timestamp(),
         }
         db.commit()
+
+        def finish_claim():
+            # Model calls happen outside the lock. Check ownership again, then
+            # commit the lease, chat and run together in chat_events' transaction.
+            lock_user(db, user)
+            db.refresh(job, with_for_update=True)
+            if job.content["attempt"] != attempt or job.content.get("done"):
+                raise ValueError("Weekly report lease superseded")
+            job.content = dict(job.content, done=True)
+
         request = Query(text="本周训练、营养和恢复周报", mode="weekly")
-        done = any(
+        return any(
             "result" in event
             for event in chat_events(
-                db, user, request, start(request), today=now.date()
+                db,
+                user,
+                request,
+                start(request),
+                today=now.date(),
+                before_save=finish_claim,
             )
         )
-        job.content = dict(job.content, done=done)
-        db.commit()
-        return done
 
 
 if __name__ == "__main__":

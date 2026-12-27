@@ -111,7 +111,7 @@ def seed(db, user):
 
     put(
         "profile",
-        name="小安 · 体验账号",
+        name="小安",
         height_cm="175",
         gender="男",
         birthday="1995-06-15",

@@ -6,6 +6,7 @@ COPY pyproject.toml uv.lock ./
 ARG INSTALL_AI=false
 RUN case "$INSTALL_AI" in \
     true) uv sync --locked --no-dev --no-cache --extra ai ;; \
+    siliconflow) uv sync --locked --no-dev --no-cache --extra siliconflow ;; \
     false) uv sync --locked --no-dev --no-cache ;; \
     *) exit 1 ;; esac
 

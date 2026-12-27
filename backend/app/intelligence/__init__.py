@@ -8,7 +8,13 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import Field, ValidationError, field_validator
+from pydantic import (
+    Field,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import select
 
 from .. import memory
@@ -17,13 +23,14 @@ from ..auth import DB, Owner
 from ..models import Record
 from ..schemas import SCHEMAS, Id, Mutation, Strict, Version, zone
 from ..store import apply, lock_user
-from . import gateway, knowledge
+from . import gateway, knowledge, photo
 from .coaching import PlanDraftAgent, PlanReviewAgent, pending_discomfort
-from .evidence import METHODS, PAPERS, catalogue
+from .evidence import EDITION, METHODS, PAPERS, catalogue
 from .models import Item
-from .provenance import corroborate, measurement, validate_plan
-from .response import constrain_plan, generate_text, reply
-from .skills import SKILLS, private_input, safety_reply
+from .provenance import corroborate, local_entry, measurement, validate_plan
+from .response import constrain_plan, generate_text, reply, structured_json
+from .skills import SKILLS, prefers_local, private_input, safety_reply
+from .tools import TOOLS
 from .workflow import VERSION, SuperAgent
 
 router = APIRouter(prefix="/ai", tags=["coach"])
@@ -50,6 +57,12 @@ class Query(Strict):
     timezone: str = "Asia/Shanghai"
     alt: bool = False
     mode: Literal["chat", "weekly"] = "chat"
+    local_only: bool = False
+
+    @model_validator(mode="after")
+    def respect_opt_out(self):
+        self.local_only = self.local_only or prefers_local(self.text)
+        return self
 
     @field_validator("timezone")
     @classmethod
@@ -87,6 +100,7 @@ class Document(Strict):
     title: str = Field(min_length=1, max_length=200)
     source: str = Field(min_length=1, max_length=500)
     content: str = Field(min_length=1, max_length=100000)
+    local_only: bool = False
 
 
 def items(db, user, category, n=50):
@@ -131,7 +145,14 @@ def trace(db, uid, usage, status):
 def status(user: Owner):
     return {
         "enabled": gateway.enabled(),
+        "photo": photo.available(),
         "alternative": gateway.enabled(True),
+        "version": VERSION,
+        "evidence_edition": EDITION,
+        "agents": [
+            agent.__name__ for agent in (SuperAgent, PlanDraftAgent, PlanReviewAgent)
+        ],
+        "tools": list(TOOLS),
         "skills": list(SKILLS),
         "embedding": bool(os.getenv("AI_EMBED_MODEL")),
         "long_term_memory": {
@@ -139,6 +160,31 @@ def status(user: Owner):
             "version": memory.VERSION,
         },
     }
+
+
+@router.post("/photo")
+def photo_draft(db: DB, user: Owner, request: photo.PhotoRequest):
+    """No proposal, chat turn or record. Client must preview and use ordinary sync."""
+    uid = user.id
+    db.rollback()
+    encoded, day = photo.prepare(request)
+    usage = {
+        "model": gateway.photo_model(),
+        "tokens": None,
+        "skill": "photo",
+        "version": VERSION,
+        "started": time.monotonic(),
+    }
+    try:
+        draft = photo.draft(request, encoded, day, usage)
+    except (ValueError, TypeError, KeyError, RecursionError):
+        trace(db, uid, usage, "invalid")
+        raise HTTPException(422, "No single valid record recognized") from None
+    except Exception:  # noqa: BLE001 - SDK errors may contain private request payloads.
+        trace(db, uid, usage, "failed")
+        raise HTTPException(502, "Photo provider unavailable") from None
+    trace(db, uid, usage, "ok")
+    return draft
 
 
 @router.post("/analysis")
@@ -210,7 +256,12 @@ def add(db: DB, user: Owner, doc: Document):
     try:
         return {
             "chunks": knowledge.ingest(
-                db, user.id, doc.title, doc.source, [doc.content]
+                db,
+                user.id,
+                doc.title,
+                doc.source,
+                [doc.content],
+                local_only=doc.local_only,
             )
         }
     except Exception:  # noqa: BLE001 - keep SDK-specific errors and secrets out of logs and replies
@@ -218,7 +269,7 @@ def add(db: DB, user: Owner, doc: Document):
         raise HTTPException(422, "Cannot index this document") from None
 
 
-def chat_events(db, user, request, usage, *, scope=None, today=None):
+def chat_events(db, user, request, usage, *, scope=None, today=None, before_save=None):
     uid = user.id
     try:
         report = SuperAgent(db, user, request, scope=scope, today=today).run()
@@ -245,6 +296,8 @@ def chat_events(db, user, request, usage, *, scope=None, today=None):
             focus=report.focus[0] if len(report.focus) == 1 else None,
             exercises=list(report.focus),
         )
+        if before_save is not None:
+            before_save()
         save(db, uid, "chat", result, scope=scope)
         trace(db, uid, usage, "fallback" if usage.get("fallback") else "ok")
         yield {"result": result}
@@ -261,7 +314,7 @@ def chat(db: DB, user: Owner, request: Query, http: Request):
         if request.mode == "chat"
         else None
     )
-    usage = start(request)
+    usage = start(request, local=request.local_only or bool(safety_reply(request.text)))
     return StreamingResponse(
         (
             "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -278,7 +331,10 @@ def parse(db: DB, user: Owner, request: Parse):
     reuse = request.kind == "plan" and PlanDraftAgent.requested(request.text)
     usage = start(
         request,
-        local=reuse or request.kind == "health" or bool(safety_reply(request.text)),
+        local=request.local_only
+        or reuse
+        or request.kind == "health"
+        or bool(safety_reply(request.text)),
     )
     usage["skill"] = request.kind
     today = datetime.now(zone(request.timezone)).date()
@@ -295,6 +351,8 @@ def parse(db: DB, user: Owner, request: Parse):
         references = []
         sources = {}
         if request.kind == "plan":
+            if request.local_only and not reuse:
+                raise ValueError("A local plan needs a recorded template")
             if pending_discomfort(db, uid):
                 usage.update(skill="safety", model="local", tokens=0)
                 raise ValueError()
@@ -313,6 +371,8 @@ def parse(db: DB, user: Owner, request: Parse):
         elif request.kind == "health":
             data = measurement(request.text, today)
             data["timezone"] = request.timezone
+        elif request.local_only:
+            data = local_entry(request.kind, request.text)
         else:
             prompt = (
                 "仅输出一个 JSON 对象。"
@@ -323,7 +383,7 @@ def parse(db: DB, user: Owner, request: Parse):
             raw = "".join(
                 generate_text(prompt, usage, alt=request.alt, structured=True)
             )
-            data = json.loads(raw)
+            data = structured_json(raw)
         if not isinstance(data, dict):
             raise TypeError()
         if request.kind == "plan":
@@ -334,11 +394,11 @@ def parse(db: DB, user: Owner, request: Parse):
             corroborate(request.kind, request.text, data, today)
             data.update(
                 timezone=request.timezone,
-                source="AI 解析",
+                source="本地解析" if request.local_only else "AI 解析",
             )
         SCHEMAS[request.kind].model_validate(data)
         if request.kind == "plan":
-            validate_plan(data)
+            validate_plan(data, generated=not reuse)
             constrain_plan(data, report.observed)
         content = {
             "kind": request.kind,
@@ -370,6 +430,47 @@ def parse(db: DB, user: Owner, request: Parse):
         raise HTTPException(502, "Provider unavailable") from None
 
 
+SOURCE_VERSIONS = TypeAdapter(dict[Id, Version])
+
+
+def recheck_plan(db, user, proposal):
+    """Called under the sync lock. Never regenerate a different draft on approval."""
+    draft = deepcopy(proposal["data"])
+    zone(proposal.get("timezone", "Asia/Shanghai"))
+    if not draft["exercises"]:
+        raise ValueError("No exercises")
+    if pending_discomfort(db, user.id):
+        raise HTTPException(409, "Review current plan feedback")
+    if not proposal.get("version"):
+        return  # Existing unversioned previews have no structured provenance.
+    query = Parse(kind="plan", text=proposal["raw_text"], timezone=proposal["timezone"])
+    versions = SOURCE_VERSIONS.validate_python(
+        proposal.get("workout_versions", {}), strict=True
+    )
+    reuse = PlanDraftAgent.requested(query.text)
+    if reuse != bool(versions) or safety_reply(query.text):
+        raise ValueError("Invalid plan metadata")
+    validate_plan(draft, generated=not reuse)
+    if not reuse and all(x.get("weight") is None for x in draft["exercises"]):
+        return
+    day = datetime.now(zone(query.timezone)).date()
+    report = SuperAgent(db, user, query, today=day, offline=True).run()
+    if reuse:
+        # A newly added set or another session can invalidate the selection
+        # even when every previously selected record still has the same version.
+        try:
+            template, current = PlanDraftAgent.draft(query.text, report.observed)
+        except ValueError:
+            raise HTTPException(
+                409, "Training session changed. Preview again."
+            ) from None
+        if versions != current or {**template, "status": "active"} != draft:
+            raise HTTPException(409, "Training record changed. Preview again.")
+    constrain_plan(draft, report.observed)
+    if draft != proposal["data"]:
+        raise HTTPException(409, "Plan measurements changed. Preview again.")
+
+
 @router.post("/confirm")
 def confirm(db: DB, user: Owner, body: Decision):
     lock_user(db, user)
@@ -381,6 +482,8 @@ def confirm(db: DB, user: Owner, body: Decision):
     if not row:
         raise HTTPException(404, "Unknown proposal")
     proposed = row.content
+    if not isinstance(proposed, dict) or "status" not in proposed:
+        raise HTTPException(422, "Invalid saved proposal")
     status = "accepted" if body.accept else "rejected"
     if proposed["status"] == status:
         return proposed
@@ -399,34 +502,9 @@ def confirm(db: DB, user: Owner, body: Decision):
                 base_version=0,
             )
             if proposed["kind"] == "plan":
-                zone(proposed.get("timezone", "Asia/Shanghai"))
-                if not proposed["data"]["exercises"]:
-                    raise ValueError()
+                recheck_plan(db, user, proposed)
         except (ValueError, TypeError, KeyError):
             raise HTTPException(422, "Invalid saved proposal") from None
-        if proposed.get("version") and proposed["kind"] == "plan":
-            if pending_discomfort(db, user.id):
-                raise HTTPException(409, "Review current plan feedback")
-            draft = deepcopy(proposed["data"])
-            if any(x.get("weight") is not None for x in draft["exercises"]):
-                query = Parse(
-                    kind="plan",
-                    text=proposed["raw_text"],
-                    timezone=proposed["timezone"],
-                )
-                today = datetime.now(zone(query.timezone)).date()
-                report = SuperAgent(db, user, query, today=today, offline=True).run()
-                current = {o.identifier: o.version for o in report.observed}
-                if any(
-                    current.get(k) != v
-                    for k, v in proposed.get("workout_versions", {}).items()
-                ):
-                    raise HTTPException(409, "Training record changed. Preview again.")
-                constrain_plan(draft, report.observed)
-                if draft != proposed["data"]:
-                    raise HTTPException(
-                        409, "Plan measurements changed. Preview again."
-                    )
         result = apply(db, user, mutation)
         if result["status"] != "applied":
             raise HTTPException(409, "Version conflict")

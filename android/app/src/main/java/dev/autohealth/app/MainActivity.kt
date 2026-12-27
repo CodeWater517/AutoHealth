@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,10 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -42,32 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-val Ink = Color(0xFF111111)
-val Muted = Color(0xFF47514B)
-val Wash = Color(0xFFF0F6F0)
-val Rule = Color(0xFFDEE5DF)
-private val canvas = Color(0xFFF8FAF8)
-private val appBackground = Modifier.drawWithCache {
-    val base = Brush.linearGradient(listOf(Color(0xFFEFF6E9), Color(0xFFEAF4ED), Color(0xFFF0F6EF), Color(0xFFE5F1E9)))
-    fun bloom(color: Color, x: Float, y: Float, radius: Float) = Brush.radialGradient(
-        listOf(color, color.copy(alpha = 0f)), Offset(size.width * x, size.height * y), (size.width * radius).coerceAtLeast(1f))
-    val aqua = bloom(Color(0xFFCCE9E4), .83f, .01f, .74f)
-    val mint = bloom(Color(0xFFD4ECD4), .08f, .11f, .78f)
-    val cream = bloom(Color(0xFFF4F6E8), .95f, .52f, .63f)
-    onDrawBehind {
-        drawRect(base)
-        drawRect(cream)
-        drawRect(mint)
-        drawRect(aqua)
-    }
-}
-private val action = Color(0xFFDEEDDF)
-private val scheme = lightColorScheme(
-    primary = Ink, onPrimary = Color.White, primaryContainer = action, onPrimaryContainer = Ink,
-    secondaryContainer = Wash, onSecondaryContainer = Ink, surface = Color.White, onSurface = Ink,
-    onSurfaceVariant = Muted, background = canvas, onBackground = Ink, outlineVariant = Rule
-)
-
 private enum class Page(val label: String, val icon: Int) {
     Home("首页", R.drawable.nav_home), Data("数据", R.drawable.nav_data),
     Coach("AI 教练", R.drawable.nav_coach), Profile("我的", R.drawable.nav_profile)
@@ -77,7 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MaterialTheme(colorScheme = scheme) { App() } }
+        setContent { MaterialTheme(colorScheme = healthColors) { App() } }
     }
 }
 
@@ -171,7 +144,10 @@ private fun MainPages(state: HealthState, vm: HealthViewModel) {
             }) { Text("放弃草稿并前往") } },
             dismissButton = { TextButton(onClick = { pendingDestination = null }) { Text("保留草稿") } })
     }
-    Column(Modifier.fillMaxSize().then(appBackground).safeDrawingPadding().imePadding()) {
+    val dock by animateFloatAsState(if (page == Page.Coach) 1f else 0f, tween(210), label = "教练导航归位")
+    Column(Modifier.fillMaxSize().then(appBackground)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+        .imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 page == Page.Coach -> screens.SaveableStateProvider("coach") {
@@ -230,7 +206,7 @@ private fun MainPages(state: HealthState, vm: HealthViewModel) {
                 }
                 RecordEditor(kind, initial, LocalDate.parse(editDate),
                     entries, closeEditor, { confirmingDelete = true }) { entry ->
-                    vm.persistEntry(entry, if (editId == null) 0L else editVersion) {
+                    vm.persistEntry(entry, if (editId == null) 0L else editVersion, initial) {
                         tab = entry.kind
                         if (tab == Kind.Training) {
                             selectedDay = entry.date.toString()
@@ -251,28 +227,33 @@ private fun MainPages(state: HealthState, vm: HealthViewModel) {
                 closeEditor()
             }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmingDelete = false }) { Text("取消") } })
-        if (state.conflicts.isNotEmpty() && !(page == Page.Profile && profileView == ProfileView.Settings)) {
+        if (state.conflicts.isNotEmpty() && page != Page.Coach && !(page == Page.Profile && profileView == ProfileView.Settings)) {
             TextButton(onClick = { page = Page.Profile; profileView = ProfileView.Settings }) {
                 Text("${state.conflicts.size} 条记录需要确认 · 前往设置")
             }
         }
         if (notice.isNotEmpty()) Text(notice, Modifier.fillMaxWidth().background(Wash)
             .padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 14.sp)
-        Surface(modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 488.dp)
-            .fillMaxWidth(.86f).padding(vertical = 6.dp),
-            shape = CircleShape, border = BorderStroke(1.dp, Rule), shadowElevation = 3.dp,
-            color = Color.White) {
-            Row(Modifier.selectableGroup().padding(4.dp)) {
-                Page.entries.forEach { item ->
-                    val current = item == page
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
-                        .background(if (current) Color(0xFFE8F3E9) else Color.Transparent)
-                        .selectable(current, role = Role.Tab) { page = item; notice = "" },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center) {
-                        Icon(painterResource(item.icon), null, Modifier.size(20.dp), tint = Ink)
-                        Text(item.label, fontSize = 11.sp, lineHeight = 16.sp,
-                            fontWeight = FontWeight.SemiBold, color = Ink)
+        Box(Modifier.fillMaxWidth().background(Color.White.copy(alpha = dock)).navigationBarsPadding(),
+            contentAlignment = Alignment.Center) {
+            Surface(modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth(.86f + .14f * dock)
+                .padding(vertical = (6 * (1 - dock)).dp),
+                shape = RoundedCornerShape((32 * (1 - dock)).dp),
+                border = if (page == Page.Coach) null else BorderStroke(1.dp, Rule),
+                shadowElevation = (3 * (1 - dock)).dp, color = Color.White) {
+                Row(Modifier.selectableGroup().padding(4.dp)) {
+                    Page.entries.forEach { item ->
+                        val current = item == page
+                        val tabColor = if (current) Active else Muted
+                        Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                            .background(if (current) Selected else Color.Transparent)
+                            .selectable(current, role = Role.Tab) { page = item; notice = "" },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            Icon(painterResource(item.icon), null, Modifier.size(20.dp), tint = tabColor)
+                            Text(item.label, fontSize = 11.sp, lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold, color = tabColor)
+                        }
                     }
                 }
             }
@@ -308,8 +289,7 @@ private fun ScrollPage(scrollKey: String = "", content: @Composable ColumnScope.
 }
 
 @Composable fun Primary(text: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 44.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = action, contentColor = Ink)) {
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
         Text(text, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -365,8 +345,11 @@ private fun ProfileScreen(entries: List<Entry>, goal: String, adoptedGoal: Strin
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically) {
         Heading("我的")
-        IconButton(onClick = { navigate(ProfileView.Settings) }) {
-            Icon(Icons.Default.Settings, contentDescription = "设置", tint = Ink)
+        Row {
+            IconButton(onClick = { navigate(ProfileView.Settings) }) {
+                Icon(Icons.Default.Settings, contentDescription = "设置", tint = Ink)
+            }
+            QuickAddButton()
         }
     }
     val identityShape = RoundedCornerShape(18.dp)
@@ -377,12 +360,12 @@ private fun ProfileScreen(entries: List<Entry>, goal: String, adoptedGoal: Strin
             .border(1.dp, Color.White.copy(alpha = .82f), identityShape))
         Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.align(Alignment.Top).size(58.dp).background(Color(0xFFCDE8D6), CircleShape)
+            Box(Modifier.align(Alignment.Top).size(58.dp).background(Selected, CircleShape)
                 .border(3.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Person, null, Modifier.size(34.dp), tint = Color(0xFF517B61))
+                Icon(Icons.Default.Person, null, Modifier.size(34.dp), tint = Active)
             }
             Text(profile.getValue("name").ifBlank { "填写昵称" }, Modifier.weight(1f).padding(top = 15.dp),
-                fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E3E2C))
+                fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink)
             Row(Modifier.padding(top = 15.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(Icons.Default.Edit, null, Modifier.size(15.dp), tint = Muted)

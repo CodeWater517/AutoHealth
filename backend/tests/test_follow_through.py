@@ -193,7 +193,9 @@ def test_active_manual_plan_review_does_not_award_completion_or_include_other_li
     assert plan["exercises"]["引体"]["known_volume_kg"] is None
     assert plan["exercises"]["引体"]["logged_sets"] == 0
     assert plan["next_action"] == "verify_log"
-    assert "不能" in result["answer"] and "引体" in result["answer"]
+    assert "按计划中的动作名称汇总训练记录" in result["answer"]
+    assert "引体没有同名记录" in result["answer"]
+    assert "未完成" not in result["answer"] and "完成率" not in result["answer"]
     assert "深蹲机" not in result["answer"] and "卧推" not in result["answer"]
     assert not api.get("ai/history").json()["proposals"]
 
@@ -279,3 +281,92 @@ def test_feedback_retries_discomfort_and_current_plan_status(api, monkeypatch):
         == "deleted"
     )
     assert feedback(api, identifier, base_version=1).status_code == 409
+
+
+def test_manual_edit_keeps_feedback_only_on_original_plan_snapshot(api):
+    workout(api, PRESS)
+    p = accept(api, proposal(api))
+    identifier = p["record_id"]
+    assert feedback(api, identifier, "discomfort").is_success
+    assert api.post("ai/parse", json=TEMPLATE).status_code == 422
+
+    edited = dict(p["data"], goal="核对动作质量")
+    assert api.put(
+        f"plans/{identifier}", json={"data": edited, "base_version": 1}
+    ).is_success
+    current = review(api)["metrics"]["plan_review"]["plans"][0]
+    assert current["feedback_version"] == 0 and current["next_action"] == "ask_feedback"
+    old = api.get("ai/interventions").json()["interventions"][0]
+    assert old["review"]["current_status"] == "modified"
+    assert old["feedback"][0]["experience"] == "discomfort"
+    assert feedback(api, identifier, base_version=1).status_code == 409
+    assert api.post("ai/parse", json=TEMPLATE).json()["status"] == "pending"
+
+
+def test_feedback_after_preview_invalidates_pending_confirmation(api):
+    workout(api, PRESS)
+    first = accept(api, proposal(api))
+    next_draft = proposal(api)
+    assert feedback(api, first["record_id"], "discomfort").is_success
+    decision = {"id": next_draft["id"], "accept": True}
+    assert api.post("ai/confirm", json=decision).status_code == 409
+    assert len(api.get("plans").json()) == 1
+    assert api.post("ai/confirm", json=dict(decision, accept=False)).is_success
+
+
+@pytest.mark.parametrize("same_session", [True, False])
+def test_a_new_set_or_competing_session_requires_a_new_template_preview(
+    api, same_session
+):
+    session_id = str(uuid4())
+    workout(api, PRESS, sessionId=session_id)
+    p = proposal(api)
+    workout(api, PRESS, sessionId=session_id if same_session else str(uuid4()))
+    assert (
+        api.post("ai/confirm", json={"id": p["id"], "accept": True}).status_code == 409
+    )
+    assert not api.get("plans").json()
+    assert api.post("ai/confirm", json={"id": p["id"], "accept": False}).is_success
+
+
+@pytest.mark.parametrize(
+    ("logged", "asked"),
+    [
+        ("卧推", "哑铃卧推"),
+        ("卧推", "上斜哑铃卧推"),
+        ("硬拉", "罗马尼亚硬拉"),
+        ("深蹲", "深蹲机"),
+        ("卧推", "杠铃 卧推"),
+        ("划船", "坐姿划船"),
+        ("推举", "单臂壶铃推举"),
+    ],
+)
+def test_unobserved_equipment_variants_do_not_borrow_a_shorter_name(api, logged, asked):
+    workout(api, dict(PRESS, name=logged))
+    analysis = api.post("ai/analysis", json={"text": asked + "训练量"}).json()
+    exercises = analysis["metrics"]["strength_log"]["exercises"]
+    assert list(exercises) == [asked]
+    assert exercises[asked]["current"] is None
+    assert (
+        api.post(
+            "ai/parse",
+            json={"kind": "plan", "text": "按最近一次" + asked + "记录生成计划"},
+        ).status_code
+        == 422
+    )
+    assert not api.get("ai/history").json()["proposals"]
+
+
+def test_explicit_short_and_qualified_names_keep_separate_observations(api):
+    session_id = str(uuid4())
+    workout(api, PRESS, sessionId=session_id)
+    workout(api, dict(SQUAT, name="哑铃卧推", amount=12), sessionId=session_id)
+    q = "比较卧推和哑铃卧推的训练量"
+    analysis = api.post("ai/analysis", json={"text": q}).json()
+    exercises = analysis["metrics"]["strength_log"]["exercises"]
+    assert set(exercises) == {"卧推", "哑铃卧推"}
+    assert exercises["卧推"]["current"]["volume_kg"] == 1130
+    assert exercises["哑铃卧推"]["current"]["volume_kg"] == 192
+    p = proposal(api, text="按最近一次卧推和哑铃卧推记录生成计划")
+    assert {e["name"] for e in p["data"]["exercises"]} == set(exercises)
+    assert accept(api, p)["status"] == "accepted"

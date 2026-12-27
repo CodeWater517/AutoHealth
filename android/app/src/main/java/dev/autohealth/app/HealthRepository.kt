@@ -48,16 +48,19 @@ internal class HealthRepository private constructor(app: Context) {
     }
     val api = HealthApi(app)
     val dao = Room.databaseBuilder(app, HealthDatabase::class.java, "health.db")
-        .addMigrations(HealthDatabase.migration1To2).build().dao()
+        .addMigrations(HealthDatabase.migration1To2, HealthDatabase.migration2To3).build().dao()
     private val manager = WorkManager.getInstance(app)
     private val preferences = app.healthPreferences
     private val mutex = Mutex()
     private val syncing = MutableStateFlow(false)
     private val error = stringPreferencesKey("sync_error")
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    val devices = DeviceIntake(preferences, api.account, dao, HealthConnectSource(app),
+        { token -> scheduleDeviceTask(manager, token) }, ::sync)
 
-    val state = combine(api.account, dao.observe(), dao.clock(), syncing, preferences.data) {
-            account, rows, checkpoint, running, prefs ->
+    val state = combine(api.account.distinctUntilChanged(), dao.observe(), dao.clock(), syncing,
+        preferences.data.map { it[error].orEmpty() }.distinctUntilChanged()) {
+            account, rows, checkpoint, running, syncError ->
         val state = HealthState(loaded = true, loggedIn = account.loggedIn, origin = account.origin, username = account.user)
         if (!account.loggedIn) return@combine state
         val records = rows.filterNot { it.deleted }
@@ -73,7 +76,7 @@ internal class HealthRepository private constructor(app: Context) {
             goal = goal.optString("goal", ""),
             adoptedGoal = if (goal.isNull("adopted_goal")) null else goal.getString("adopted_goal"),
             pending = rows.count { it.dirty }, conflicts = rows.filter { it.remoteData != null },
-            syncedAt = checkpoint?.syncedAt ?: 0, syncing = running, error = prefs[error].orEmpty())
+            syncedAt = checkpoint?.syncedAt ?: 0, syncing = running, error = syncError)
     }.flowOn(Dispatchers.Default)
 
     fun schedule() {
@@ -88,6 +91,7 @@ internal class HealthRepository private constructor(app: Context) {
     }
 
     suspend fun logout(): Boolean {
+        devices.disable()
         manager.cancelUniqueWork("health-periodic")
         manager.cancelUniqueWork("health-sync")
         return api.logout()
@@ -148,13 +152,19 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
 class HealthViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = HealthRepository.get(app)
+    internal val devices get() = repo.devices
     val state = repo.state.stateIn(viewModelScope, SharingStarted.Eagerly, HealthState())
     val message = MutableStateFlow("")
     val busy = MutableStateFlow(false)
 
     init {
         viewModelScope.launch {
-            repo.api.account.map { it.loggedIn }.distinctUntilChanged().collect { if (it) repo.schedule() }
+            repo.api.account.distinctUntilChanged().collect {
+                if (it.loggedIn) {
+                    repo.schedule()
+                    repo.devices.restore()
+                } else if (repo.devices.status.first().enabled) repo.devices.disable()
+            }
         }
     }
 
@@ -200,6 +210,8 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 after()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: RecordChangedException) {
+                message.value = "原记录已变化或存在同步冲突，请重新核对后再保存。"
             } catch (_: Exception) {
                 message.value = "保存失败，请检查剩余空间或刷新记录后重试"
             }
@@ -211,16 +223,13 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         write { repo.dao.edit(id, kind, json, false) }
     }
 
-    suspend fun importEntries(entries: List<Entry>): Int =
-        repo.dao.importEntries(entries).also { if (it > 0) repo.sync() }
-
     fun saveEntry(entry: Entry) = save(entry.id, entry.kind.wireName, entry.toData())
     fun saveDraft(id: String, kind: String, data: JSONObject, expectedVersion: Long) {
         val json = data.toString()
         write { repo.dao.editDraft(id, kind, json, false, expectedVersion) }
     }
-    fun persistEntry(entry: Entry, version: Long, after: () -> Unit) = write(after) {
-        repo.dao.editDraft(entry.id, entry.kind.wireName, entry.toData().toString(), false, version)
+    fun persistEntry(entry: Entry, version: Long, original: Entry?, after: () -> Unit) = write(after) {
+        repo.dao.editDraft(entry.id, entry.kind.wireName, entry.toData().toString(), false, version, original)
     }
     fun delete(id: String) = write { repo.dao.edit(id, null, "{}", true) }
     fun deleteDraft(id: String, version: Long) = write { repo.dao.editDraft(id, null, "{}", true, version) }

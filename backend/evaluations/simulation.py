@@ -1,6 +1,7 @@
 """Calendar replay through the public v1 API. Generated data only."""
 
 from datetime import datetime, timedelta
+from math import sqrt
 from zoneinfo import ZoneInfo
 
 from app.intelligence.worker import tick
@@ -178,6 +179,49 @@ def simulate(lab, result, days):
                 "strength",
                 metrics["strength_log"]["exercises"]["卧推"]["current"]["volume_kg"]
                 == expected_kg,
+            )
+            # Keep these expected values independent of the application's
+            # aggregation helpers, with partial baseline coverage near day 0.
+            query = f"近{width}天"
+            extra = lab.analysis(query + "睡眠波动和跑步配速")["metrics"]
+            sleep = {i: 6 + i % 3 for i in period if i % 5}
+            mean = sum(sleep.values()) / len(sleep)
+            sd = sqrt(sum((h - mean) ** 2 for h in sleep.values()) / (len(sleep) - 1))
+            check("sleep-sd", close(extra["sleep_dispersion"]["sample_sd_hours"], sd))
+            pace = extra["running_pace"]["activities"]["跑步"]
+            check(
+                "paired-pace",
+                pace["min_per_km"] == 6
+                and pace["matched"] == sum(i % 4 == 0 for i in period),
+            )
+            grouped = lab.analysis(query + "训练日和休息日的睡眠")["metrics"][
+                "training_day_comparison"
+            ]
+            a = [v for i, v in sleep.items() if i % 3 == 0 or i % 4 == 0]
+            b = [v for i, v in sleep.items() if i % 3 and i % 4]
+            expected = sum(a) / len(a) - sum(b) / len(b) if a and b else None
+            actual = grouped["series"]["睡眠时长"]
+            check(
+                "daily-groups",
+                actual["training"]["days"] == len(a)
+                and actual["unlogged"]["days"] == len(b)
+                and close(actual["delta"], expected),
+            )
+            baseline = lab.analysis(query + "步数对比个人基线")["metrics"][
+                "personal_baseline"
+            ]
+            prior = [
+                0 if i % 10 == 0 else 5000 + i
+                for i in range(max(0, first - 28), first)
+                if i % 9
+            ]
+            data = baseline["series"]["步数"]
+            check(
+                "baseline-window",
+                data["baseline_days"] == len(prior)
+                and close(
+                    data["baseline_mean"], sum(prior) / len(prior) if prior else None
+                ),
             )
 
     lab.today = end

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f7fb">
+<title>AutoHealth 数据输入实测</title>
+<style>
+  :root {
+    font: 100%/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #1e2a3a;
+    background: #f4f7fb;
+  }
+  * { box-sizing: border-box }
+  body { max-width: 75rem; margin: auto; padding: 0 clamp(1.2rem, 4vw, 3.5rem) 4rem }
+  header { padding: clamp(1.5rem, 4vw, 3rem) 0 1.6rem; border-bottom: 1px solid #dce5f0 }
+  h1, h2, p, figure { margin: 0 }
+  a { color: #235fa5; text-underline-offset: .18em }
+  h1 { font-size: clamp(1.35rem, 6.8vw, 2.1rem); margin: .8rem 0 .3rem; letter-spacing: -.02em; text-wrap: balance }
+  h2 { font-size: 1.25rem; margin-bottom: .35rem; font-weight: 650 }
+  p { color: #465f7d; text-wrap: pretty }
+  main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem clamp(1.5rem, 4vw, 3.5rem); padding-top: 2rem }
+  figure { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 1.2rem; break-inside: avoid }
+  figure a { display: block; border-radius: 1.65rem; overflow: hidden; border: 1px solid #d2deed;
+    box-shadow: 0 .65rem 1.6rem #243b5b0e; cursor: zoom-in; align-self: start }
+  figure a:hover { border-color: #235fa5 }
+  span { font-size: .86em; color: #235fa5; margin-right: .65em; font-variant-numeric: tabular-nums }
+  img { display: block; width: 100%; height: auto; aspect-ratio: 414/920 }
+  :focus-visible { outline: .16rem solid #235fa5; outline-offset: .2rem }
+  @media (max-width: 56rem) { main { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+  @media (max-width: 37rem) {
+    body { max-width: 27rem }
+    main { grid-template-columns: 1fr; row-gap: 2rem }
+  }
+  @media print {
+    :root { background: white }
+    main { grid-template-columns: repeat(3, 1fr) }
+    figure a { box-shadow: none }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a href="features.html#status">‹ 返回功能一览</a>
+  <h1>AutoHealth 数据输入实测</h1>
+  <p><time datetime="2026-12-27">2026.12.27</time> · Android 15 模拟器 · 隔离测试截图</p>
+  <p>以下为应用运行截图，使用合成数据和模拟模型。点图可单独查看。</p>
+</header>
+<main>
+  <figure>
+    <figcaption><h2><span>01</span>右上角快速记录</h2>
+      <p>点「＋」选饮食、训练或健康，也能直接拍照或从相册选图。</p></figcaption>
+    <a href="input-shots/add.png"><img src="input-shots/add.png" alt="首页右上角的加号展开五个记录选项"></a>
+  </figure>
+  <figure>
+    <figcaption><h2><span>02</span>选食物和份量</h2>
+      <p>2 个水煮鸡蛋和 1 杯全脂牛奶，合计约 307.5 千卡。点食物可改份量。</p></figcaption>
+    <a href="input-shots/food.png"><img src="input-shots/food.png" alt="食物库中选中水煮鸡蛋 100 克、全脂牛奶 250 毫升"></a>
+  </figure>
+  <figure>
+    <figcaption><h2><span>03</span>逐组记录卧推</h2>
+      <p>从上次训练带出 3 组。今天只完成前 2 组，勾选后仅保存这 2 组。</p></figcaption>
+    <a href="input-shots/sets.png"><img src="input-shots/sets.png" alt="杠铃卧推训练卡上有三组，每组 50 公斤 10 次，前两组已勾选"></a>
+  </figure>
+  <figure>
+    <figcaption><h2><span>04</span>核对设备数据</h2>
+      <p>Health Connect 返回的卧推片段缺少负重，疑似重复的体脂率和体重也留待用户确认。</p></figcaption>
+    <a href="input-shots/devices.png"><img src="input-shots/devices.png" alt="Health Connect 导入预览。卧推、体脂率和体重没有勾选，血氧已勾选"></a>
+  </figure>
+  <figure>
+    <figcaption><h2><span>05</span>告诉 AI 教练</h2>
+      <p>点「快捷提问」回顾记录，也可在悬浮输入框里打字、语音转写、拍照或选图。</p></figcaption>
+    <a href="input-shots/coach.png"><img src="input-shots/coach.png" alt="AI 教练页的悬浮图文输入框与贴底导航"></a>
+  </figure>
+  <figure>
+    <figcaption><h2><span>06</span>补上漏记的食物</h2>
+      <p>发送「还有一根香蕉」后选择原餐，估算从 363 变为 452 千卡。确认后更新原记录。</p></figcaption>
+    <a href="input-shots/edit.png"><img src="input-shots/edit.png" alt="同一餐的原记录与预填修改，保留米饭和糙米饭，追加一根香蕉"></a>
+  </figure>
+</main>
+</body>
+</html>

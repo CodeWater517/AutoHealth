@@ -6,9 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -30,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -60,27 +61,29 @@ internal class RecordDraft(values: Map<String, String>) {
             timezone = initial?.timezone ?: java.time.ZoneId.systemDefault().id,
             source = initial?.source ?: "手动记录",
             measuredTime = initial?.measuredTime,
-            sessionId = if (initial != null) initial.sessionId else this["sessionId"].takeIf { kind == Kind.Training })
+            sessionId = this["sessionId"].takeIf { kind == Kind.Training && it.isNotBlank() })
         return when (kind) {
             Kind.Health -> result.copy(name = initial?.takeIf { it.measure == this["measure"] }?.name ?: this["measure"],
                 measure = this["measure"], amount = number("amount"), measuredTime = parseMeasurementTime(this["measuredTime"]),
                 source = initial?.source?.ifBlank { "手动记录" } ?: "手动记录")
-            Kind.Food -> result.copy(meal = this["meal"], amount = number("amount"),
+            Kind.Food -> result.copy(meal = this["meal"], amount = number("amount"), source = foodSource(),
                 protein = number("protein"), carbs = number("carbs"), fat = number("fat"))
             Kind.Training -> if (cardio) {
-                val imported = initial?.takeIf { it.isCardio }
+                val imported = initial?.takeIf { it.isCardio && it.name == result.name }
                 result.copy(duration = number("duration"), distance = number("distance"), burn = number("burn"),
                     amount = imported?.amount, rpe = imported?.rpe)
             } else {
                 if (this["variable"] == "true") {
-                    val rows = requireNotNull(parseSets(this["details"]))
-                    val imported = initial?.takeIf { it.setDetails.isNotEmpty() }
-                    return result.copy(setDetails = rows, sets = rows.size, duration = number("duration"), burn = number("burn"),
-                        distance = initial?.takeUnless { it.isCardio }?.distance,
+                    val rows = completedSets()
+                    require(rows.isNotEmpty())
+                    val imported = initial?.takeIf { it.setDetails == rows && it.name == result.name }
+                    return result.copy(setDetails = rows, sets = if (imported == null) rows.size else imported.sets,
+                        duration = number("duration"), burn = number("burn"),
+                        distance = initial?.takeIf { !it.isCardio && it.name == result.name }?.distance,
                         amount = imported?.amount, reps = imported?.reps, rpe = imported?.rpe)
                 }
                 result.copy(amount = number("amount"), sets = number("sets")?.toInt(),
-                    distance = initial?.takeUnless { it.isCardio }?.distance,
+                    distance = initial?.takeIf { !it.isCardio && it.name == result.name }?.distance,
                     reps = number("reps")?.toInt(), rpe = number("rpe"), duration = number("duration"), burn = number("burn"))
             }
         }
@@ -90,15 +93,19 @@ internal class RecordDraft(values: Map<String, String>) {
         val saver = mapSaver(save = { it: RecordDraft -> it.fields.toMap() },
             restore = { saved -> RecordDraft(saved.mapValues { it.value as String }) })
 
-        fun from(entry: Entry?, date: LocalDate) = RecordDraft(mapOf(
+        fun from(entry: Entry?, date: LocalDate, newTraining: Boolean = false) = RecordDraft(mapOf(
             "variable" to (!entry?.setDetails.isNullOrEmpty()).toString(),
+            "cardio" to (entry?.isCardio == true).toString(),
+            "completed" to (if (newTraining) "0" else "1").repeat(entry?.setDetails.orEmpty().size),
             "details" to entry?.setDetails.orEmpty().setText(),
-            "sessionId" to (entry?.sessionId ?: UUID.randomUUID().toString()),
+            "sessionId" to if (entry == null || newTraining) UUID.randomUUID().toString() else entry.sessionId.orEmpty(),
             "id" to (entry?.id ?: UUID.randomUUID().toString()), "name" to entry?.name.orEmpty(),
             "date" to (entry?.date ?: date).toString(), "notes" to entry?.notes.orEmpty(),
             "measuredTime" to entry?.measuredTime?.format(measurementTimeFormat).orEmpty(),
             "meal" to entry?.meal.orEmpty(), "measure" to (entry?.measure ?: "体重"),
-            "amount" to entry?.amount.editable(), "sets" to entry?.sets?.toString().orEmpty(),
+            "foodSource" to entry?.source.orEmpty(),
+            "amount" to entry?.amount.editable(),
+            "sets" to entry?.takeIf { it.setDetails.isEmpty() }?.sets?.toString().orEmpty(),
             "reps" to entry?.reps?.toString().orEmpty(), "rpe" to entry?.rpe.editable(),
             "burn" to entry?.burn.editable(), "duration" to entry?.duration.editable(),
             "distance" to entry?.distance.editable(), "protein" to entry?.protein.editable(),
@@ -138,10 +145,10 @@ private fun numericFields(kind: Kind, measure: String, cardio: Boolean): List<Nu
             NumericField("duration", "时长（分钟）", minimum = 0.1),
             NumericField("distance", "距离（km，可选）", optional = true), burn
         ) else listOf(
-            NumericField("amount", "负重（kg，自重动作可填 0）"),
+            NumericField("amount", "负重（kg，未知留空，自重填 0）", optional = true),
             NumericField("sets", "组数", minimum = 1.0, maximum = 500.0, step = 1.0),
             NumericField("reps", "每组次数", minimum = 1.0, maximum = 10000.0, step = 1.0),
-            NumericField("rpe", "主观用力程度（RPE，1–10，可选）", optional = true, minimum = 1.0, maximum = 10.0, step = 0.5),
+            NumericField("rpe", "主观用力程度（RPE，0–10，可选）", optional = true, maximum = 10.0, step = 0.5),
             NumericField("duration", "本动作时长（分钟，可选）", optional = true, minimum = 0.1), burn
         )
     }
@@ -151,9 +158,15 @@ private fun numericFields(kind: Kind, measure: String, cardio: Boolean): List<Nu
 @Composable
 fun RecordEditor(
     kind: Kind, initial: Entry?, defaultDate: LocalDate, entries: List<Entry>,
-    onBack: () -> Unit, onDelete: () -> Unit, onSave: (Entry) -> Unit
+    onBack: () -> Unit, onDelete: (() -> Unit)?, onSave: (Entry) -> Unit
 ) {
-    val draft = rememberSaveable(kind, initial?.id, saver = RecordDraft.saver) { RecordDraft.from(initial, defaultDate) }
+    // A coach/photo suggestion has initial values, but is not a previously completed workout.
+    val newTraining = rememberSaveable(kind, initial?.id) {
+        kind == Kind.Training && (initial == null || entries.none { it.id == initial.id })
+    }
+    val draft = rememberSaveable(kind, initial?.id, saver = RecordDraft.saver) {
+        RecordDraft.from(initial, defaultDate, newTraining)
+    }
     var preview by rememberSaveable(kind, initial?.id) { mutableStateOf(false) }
     var showMacros by rememberSaveable(kind, initial?.id) {
         mutableStateOf(kind == Kind.Food && macroLabels.keys.any { draft[it].isNotBlank() })
@@ -163,11 +176,16 @@ fun RecordEditor(
     val focus = LocalFocusManager.current
     val back = { if (preview) preview = false else onBack() }
     BackHandler(enabled = preview && picker.isEmpty()) { preview = false }
-    val cardio = if (initial != null && draft["name"] == initial.name) initial.isCardio
-        else draft["name"] in exercises["有氧"].orEmpty()
+    val cardio = kind == Kind.Training && draft["cardio"] == "true"
     val variable = kind == Kind.Training && !cardio && draft["variable"] == "true"
+    val pairTrainingFields = kind == Kind.Training &&
+        LocalConfiguration.current.screenWidthDp >= 360 * LocalDensity.current.fontScale
     val fields = numericFields(kind, draft["measure"], cardio).filterNot {
         variable && it.key in listOf("sets", "reps", "rpe", "amount")
+    }.map { field ->
+        // Imported values may be more precise than the manual half-step input.
+        if (field.key == "rpe" && initial?.rpe != null && draft.number("rpe") == initial.rpe)
+            field.copy(step = null) else field
     }
     val date = LocalDate.parse(draft["date"])
     val invalidTime = kind == Kind.Health && draft["measuredTime"].isNotBlank() &&
@@ -175,8 +193,9 @@ fun RecordEditor(
     val issue = when {
         kind == Kind.Training && draft["name"].isBlank() -> "请选择动作"
         kind == Kind.Food && draft["name"].isBlank() -> "请输入餐食名称"
+        kind == Kind.Food && draft["name"].trim().length > MAX_MEAL_NAME -> "餐食名称最多 200 字"
         date.isAfter(LocalDate.now()) -> "请选择今天或之前的日期"
-        variable && parseSets(draft["details"]) == null -> "每行输入重量、次数和可选 RPE（0–10，半级递增），最多 500 组"
+        variable && draft.completedSets().isEmpty() -> "请至少勾选一组已完成的训练"
         kind == Kind.Health && draft["measure"] in setOf("体重","腰围","胸围","臀围","上臂围","大腿围","瘦体重","静息心率","心率") && draft.number("amount") == 0.0 -> "测量值必须大于 0"
         invalidTime -> "请按 24 小时制填写测量时间，例如 08:30"
         else -> fields.firstNotNullOfOrNull { it.problem(draft) }
@@ -193,6 +212,9 @@ fun RecordEditor(
     if (preview) {
         val record = draft.entry(kind, cardio, initial)
         Heading("核对${kind.label}记录")
+        if (variable && record.setDetails.size < draft["completed"].length) {
+            Text("只保存已勾选的 ${record.setDetails.size} 组，其余 ${draft["completed"].length - record.setDetails.size} 组将忽略。", color = Muted)
+        }
         Panel(tinted = true) { EntryDetail(record) }
         Primary("确认保存") { onSave(record) }
         return
@@ -200,9 +222,9 @@ fun RecordEditor(
     Heading(if (kind == Kind.Training) "填写训练卡" else "记录${kind.label}")
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         when (kind) {
-            Kind.Training -> PickerTrigger("动作名称", draft["name"].ifBlank { "请选择动作" }, false) {
-                focus.clearFocus(); picker = "move"
-            }
+            Kind.Training -> TrainingChoice(draft, entries, date, newTraining, picker == "move",
+                open = { focus.clearFocus(); picker = "move" },
+                close = { picker = "" }, changed = { submitted = false })
             Kind.Health -> OptionField("测量指标", draft["measure"], measures.keys.toList()) { metric ->
                 if (metric != draft["measure"]) {
                     draft.update("measure", metric)
@@ -210,42 +232,39 @@ fun RecordEditor(
                 }
             }
             Kind.Food -> {
-                DraftTextField("餐食名称", draft["name"], { draft.update("name", it.take(80)) },
-                    invalid = submitted && draft["name"].isBlank())
+                FoodShortcuts(draft, entries) {
+                    submitted = false
+                    showMacros = false
+                }
+                DraftTextField("餐食名称", draft["name"], { draft.update("name", it) },
+                    invalid = submitted && (draft["name"].isBlank() || draft["name"].trim().length > MAX_MEAL_NAME),
+                    maxLines = 3)
                 OptionField("餐次（可选）", draft["meal"], mealOptions) { draft.update("meal", it) }
             }
         }
         if (kind != Kind.Training || draft["name"].isNotBlank()) {
             if (kind == Kind.Training && !cardio) {
-                OptionField("组间变化", if (variable) "逐组填写" else "相同组", listOf("相同组", "逐组填写")) {
-                    draft.update("variable", (it == "逐组填写").toString())
-                }
-                if (variable) OutlinedTextField(value = draft["details"], onValueChange = { draft.update("details", it.take(16000)) },
-                    label = { Text("每行一组 · kg 次数 RPE（可选）") }, placeholder = { Text("60 10\n60 9\n60 8 9") },
-                    minLines = 3, isError = submitted && parseSets(draft["details"]) == null, modifier = Modifier.fillMaxWidth())
-            }
-            if (kind == Kind.Training && initial == null) {
-                val last = entries.firstOrNull { it.kind == Kind.Training && it.date == date && it.sessionId != null }
-                if (last != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = draft["sessionId"] == last.sessionId, onCheckedChange = {
-                        draft.update("sessionId", if (it) requireNotNull(last.sessionId) else UUID.randomUUID().toString())
-                    })
-                    Text("与当天的「${last.name}」归为同一次训练")
-                }
+                TrainingSets(draft, variable)
             }
             fields.forEachIndexed { index, field ->
                 when (field.key) {
-                    "sets" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(field, fields[index + 1]).forEach { item ->
-                            NumberField(draft, item, submitted, Modifier.weight(1f))
+                    "sets", "duration", "distance" -> {
+                        val next = fields.getOrNull(index + 1)
+                        if (pairTrainingFields && next != null && next.key in listOf("burn", "reps")) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                listOf(field, next).forEach { item ->
+                                    val short = item.copy(label = item.label.removePrefix("本动作"))
+                                    NumberField(draft, short, submitted, Modifier.weight(1f))
+                                }
+                            }
+                        } else {
+                            NumberField(draft, field, submitted)
                         }
                     }
-                    "reps" -> Unit
+                    "reps", "burn" -> if (!pairTrainingFields) NumberField(draft, field, submitted)
                     "protein", "carbs", "fat" -> {
                         if (field.key == "protein") {
-                            TextButton(onClick = { showMacros = !showMacros }) {
-                                Text(if (showMacros) "收起营养素" else "填写营养素（可选）")
-                            }
+                            FoodMacroToggle(draft, showMacros) { showMacros = !showMacros }
                         }
                         if (showMacros) NumberField(draft, field, submitted)
                     }
@@ -254,6 +273,7 @@ fun RecordEditor(
             }
         }
         PickerTrigger("记录日期", draft["date"], true) { focus.clearFocus(); picker = "day" }
+        if (newTraining && draft["name"].isNotBlank()) TrainingSessionField(draft, entries, date)
         if (kind == Kind.Health) {
             DraftTextField("测量时间（HH:mm，可选）", draft["measuredTime"],
                 { draft.update("measuredTime", it) }, invalid = submitted && invalidTime)
@@ -269,11 +289,7 @@ fun RecordEditor(
         }
     }
 
-    if (initial != null) TextButton(onClick = onDelete) { Text("删除记录", color = MaterialTheme.colorScheme.error) }
-    if (picker == "move") {
-        val choices = exercises.values.flatten() + listOfNotNull(initial?.name).filter { it.isNotBlank() }
-        ExercisePicker(choices.distinct(), draft["name"], { draft.update("name", it); picker = "" }, { picker = "" }, entries)
-    }
+    if (initial != null && onDelete != null) TextButton(onClick = onDelete) { Text("删除记录", color = MaterialTheme.colorScheme.error) }
     if (picker == "day") {
         CalendarSheet(date, entries.filter { it.kind == kind }.mapTo(mutableSetOf()) { it.date },
             title = if (kind == Kind.Training) "训练日历" else "记录日期",
@@ -291,11 +307,12 @@ private fun NumberField(draft: RecordDraft, field: NumericField, submitted: Bool
 
 @Composable
 internal fun DraftTextField(label: String, value: String, onChange: (String) -> Unit,
-    modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, invalid: Boolean = false) {
+    modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, invalid: Boolean = false,
+    maxLines: Int = 1) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         OutlinedTextField(value = value, onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }, singleLine = maxLines == 1, maxLines = maxLines,
             isError = invalid, shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Rule, unfocusedContainerColor = Color.White,
                 focusedContainerColor = Color.White), keyboardOptions = KeyboardOptions(keyboardType = keyboard))
@@ -363,6 +380,7 @@ fun EntryDetail(entry: Entry, showDate: Boolean = true) {
         when (entry.kind) {
             Kind.Training -> {
                 add("动作" to entry.name)
+                if (entry.source != "手动记录" && entry.source.isNotBlank()) add("来源" to entry.source)
                 add("记录消耗" to entry.burn.withUnit("kcal"))
                 add("时长" to entry.duration.withUnit("分钟"))
                 if (entry.isCardio) {
@@ -375,13 +393,11 @@ fun EntryDetail(entry: Entry, showDate: Boolean = true) {
                         }
                         add("总训练量" to entry.volume.withUnit("kg"))
                     } else {
-                    add("负重" to entry.amount.withUnit("kg"))
-                    add("组数" to entry.sets?.let { "$it 组" }.orEmpty().ifBlank { "未记录" })
-                    add("每组次数" to entry.reps?.let { "$it 次" }.orEmpty().ifBlank { "未记录" })
-                    val capacity = if (entry.amount != null && entry.sets != null && entry.reps != null)
-                        entry.amount * entry.sets * entry.reps else null
-                    add("总训练量" to capacity.withUnit("kg"))
-                    if (entry.rpe != null) add("主观用力程度" to "${fmt(entry.rpe)} / 10")
+                        add("负重" to (entry.amount?.withUnit("kg") ?: "待补"))
+                        add("组数" to entry.sets?.let { "$it 组" }.orEmpty().ifBlank { "未记录" })
+                        add("每组次数" to entry.reps?.let { "$it 次" }.orEmpty().ifBlank { "未记录" })
+                        add("总训练量" to entry.volume.withUnit("kg"))
+                        if (entry.rpe != null) add("主观用力程度" to "${fmt(entry.rpe)} / 10")
                     }
                 }
             }
@@ -393,6 +409,7 @@ fun EntryDetail(entry: Entry, showDate: Boolean = true) {
             Kind.Food -> {
                 add("餐次" to entry.meal.ifBlank { "未记录" })
                 add("餐食" to entry.name)
+                if (entry.source.isNotBlank() && entry.source != "手动记录") add("来源" to entry.source)
                 add("热量" to entry.valueLabel)
                 entry.protein?.let { add("蛋白质" to it.withUnit("g")) }
                 entry.carbs?.let { add("碳水化合物" to it.withUnit("g")) }
@@ -412,7 +429,7 @@ fun EntryDetail(entry: Entry, showDate: Boolean = true) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EditorSheet(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color(0xFFFAFCF9),
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = CanvasColor,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.85f).verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
@@ -422,11 +439,12 @@ internal fun EditorSheet(onClose: () -> Unit, content: @Composable ColumnScope.(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickerSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun PickerSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = Color(0xFFFAFCF9),
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = CanvasColor,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), dragHandle = null) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+        Column(Modifier.fillMaxWidth().statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f), color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -437,53 +455,18 @@ private fun PickerSheet(title: String, onClose: () -> Unit, content: @Composable
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+
 @Composable
-fun ExercisePicker(choices: List<String>, selected: String, onPick: (String) -> Unit,
-    onClose: () -> Unit, entries: List<Entry>) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf("") }
-    val stats = remember(entries) { entries.filter { it.kind == Kind.Training }.groupBy { it.name } }
-    val groups = remember(choices) {
-        choices.distinct().groupBy { name -> exercises.entries.firstOrNull { name in it.value }?.key ?: "其他动作" }
-    }
-    PickerSheet("选择动作", onClose) {
-        OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("搜索动作或部位") },
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "搜索训练动作" }, shape = RoundedCornerShape(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            (listOf("") + groups.keys).forEach { name ->
-                Surface(onClick = { group = name }, color = if (name == group) Wash else Color.White,
-                    shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Rule),
-                    modifier = Modifier.semantics { this.selected = name == group }) {
-                    Text(name.ifBlank { "全部" }, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                        color = Ink, fontSize = 13.sp)
-                }
-            }
-        }
-        val queryText = query.trim()
-        val visible = groups.filterKeys { group.isBlank() || group == it }.mapValues { (category, names) ->
-            names.filter { "$it $category".contains(queryText, ignoreCase = true) }
-        }.filterValues { it.isNotEmpty() }
-        key(queryText, group) {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = 12.dp)) {
-                if (visible.isEmpty()) item { Text("没有匹配的训练动作", color = Muted, modifier = Modifier.padding(12.dp)) }
-                visible.forEach { (category, names) ->
-                    item { Text(category, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(6.dp)) }
-                    items(names, key = { it }) { name ->
-                        val history = stats[name].orEmpty()
-                        val caption = history.maxOfOrNull { it.date }?.let { "最近 $it　${history.size} 条" }
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                            .background(if (name == selected) Wash else Color.Transparent)
-                            .clickable { onPick(name) }.semantics { this.selected = name == selected }.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(name, color = Ink, fontWeight = FontWeight.SemiBold)
-                                if (caption != null) Text(caption, color = Muted, fontSize = 12.sp)
-                            }
-                            if (name == selected) Text("✓", color = Ink)
-                        }
-                    }
-                }
+internal fun PickerTabs(options: List<String>, current: String, onPick: (String) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(current) { if (current == options.firstOrNull()) scroll.scrollTo(0) }
+    Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { label ->
+            val active = label == current
+            Surface(onClick = { onPick(label) }, color = if (active) Selected else Color.Transparent,
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.semantics { selected = active }) {
+                Text(label.ifBlank { "全部" }, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    color = if (active) Active else Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -534,7 +517,7 @@ private fun CalendarSheet(selected: LocalDate, marked: Set<LocalDate>, title: St
                                 }, contentAlignment = Alignment.Center) {
                                 Text(day.toString(), color = if (enabled) Ink else Muted.copy(alpha = .35f))
                                 if (date in marked) Spacer(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
-                                    .size(4.dp).background(Color(0xFF36714C), CircleShape))
+                                    .size(4.dp).background(Accent, CircleShape))
                             }
                         }
                     }

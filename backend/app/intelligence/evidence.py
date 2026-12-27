@@ -9,7 +9,7 @@ EDITION = "2026-12-23"
 class Paper:
     title: str
     doi: str
-    page: int  # cited journal page, or PDF page 1 for article-number journals
+    page: int  # cited journal/PDF page, or opening page if citing the whole article
     scope: str
     pmid: int
     pmcid: str | None = None
@@ -115,6 +115,7 @@ PAPERS = {
         845,
         "短期膳食自报存在漏记、估量误差和日间波动。仅解释已记录部分，不推断习惯摄入。",
         25372176,
+        "PMC4211566",
     ),
     "protein": Paper(
         "Morton 等 (2018) · 抗阻训练与蛋白质摄入，图 5",
@@ -176,7 +177,7 @@ PAPERS = {
     "pace": Paper(
         "Dong 与 Li (2026) · 马拉松分段配速的计量",
         "10.1371/journal.pone.0352808",
-        1,
+        6,
         "配速按用时除以距离。仅借用计量定义，路况、暂停和测距误差限制比较，不预测成绩。",
         42467613,
         "PMC13379030",

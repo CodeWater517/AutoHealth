@@ -11,6 +11,8 @@ import java.util.UUID
 const val PROFILE_ID = "00000000-0000-4000-8000-000000000001"
 const val GOAL_ID = "00000000-0000-4000-8000-000000000002"
 
+class RecordChangedException : IllegalStateException()
+
 @Entity
 data class StoredRecord(
     @PrimaryKey val id: String,
@@ -91,12 +93,19 @@ abstract class HealthDao {
     @Query("DELETE FROM Outbox WHERE opId=:opId") abstract suspend fun ack(opId: String)
     @Upsert abstract suspend fun put(record: StoredRecord)
     @Upsert abstract suspend fun put(checkpoint: Checkpoint)
+    @Upsert abstract suspend fun rememberDevice(snapshot: DeviceSnapshot)
+    @Query("SELECT * FROM DeviceSnapshot WHERE id=:id") abstract suspend fun deviceSnapshot(id: String): DeviceSnapshot?
+    @Query("DELETE FROM DeviceSnapshot WHERE id=:id") abstract suspend fun forgetDevice(id: String)
+    // Search just the months touched by an eight-day scan, including on old SQLite without JSON1.
+    @Query("SELECT * FROM StoredRecord WHERE kind IN ('health','workout') AND NOT deleted AND (data LIKE :startMonth OR data LIKE :endMonth)")
+    abstract suspend fun devicePeers(startMonth: String, endMonth: String): List<StoredRecord>
 
     @Transaction
     open suspend fun edit(id: String, kind: String?, data: String, deleted: Boolean) {
         val old = read(id)
         if (old != null) {
             require(kind == null || kind == old.kind)
+            forgetDevice(id)
             put(old.copy(data = data, deleted = deleted, dirty = true, rejected = false))
         } else if (!deleted) {
             put(StoredRecord(id, requireNotNull(kind), data, 0, false, true))
@@ -104,9 +113,22 @@ abstract class HealthDao {
     }
 
     @Transaction
-    open suspend fun editDraft(id: String, kind: String?, data: String, deleted: Boolean, expectedVersion: Long) {
+    open suspend fun editDraft(
+        id: String, kind: String?, data: String, deleted: Boolean, expectedVersion: Long, original: Entry? = null
+    ) {
         val current = read(id)
-        if (current != null && current.version != expectedVersion && !current.dirty) {
+        if (original != null) {
+            // A background device refresh can change a dirty row without changing its
+            // server version. Compare what was shown inside the same write transaction.
+            if (current == null || current.deleted || current.remoteData != null ||
+                current.kind != original.kind.wireName ||
+                readEntry(current.id, current.kind, JSONObject(current.data)) != original) {
+                throw RecordChangedException()
+            }
+            // An acknowledgement alone can advance the version with identical contents.
+            edit(id, kind, data, deleted)
+        } else if (current != null && current.version != expectedVersion && !current.dirty) {
+            forgetDevice(id)
             put(current.copy(data = data, deleted = deleted, dirty = true,
                 remoteData = current.data, remoteDeleted = current.deleted))
         } else {
@@ -142,11 +164,40 @@ abstract class HealthDao {
     }
 
     @Transaction
-    open suspend fun importEntries(entries: List<Entry>): Int = entries.count { entry ->
-        if (read(entry.id) != null) false else {
-            edit(entry.id, entry.kind.wireName, entry.toData().toString(), false)
-            true
+    open suspend fun previewDeviceEntries(entries: List<Entry>): List<DeviceCandidate> {
+        if (entries.isEmpty()) return emptyList()
+        val first = entries.minOf { it.date }.toString().take(7)
+        val last = entries.maxOf { it.date }.toString().take(7)
+        val peers = devicePeers("%$first%", "%$last%")
+            .map { readEntry(it.id, it.kind, JSONObject(it.data)) }.toMutableList()
+        return entries.distinctBy { it.id }.mapNotNull { entry ->
+            val old = read(entry.id)
+            val stamp = if (old != null) deviceSnapshot(entry.id) else null
+            deviceCandidate(entry, old, stamp, peers)?.also { if (old == null) peers.add(entry) }
         }
+    }
+
+    // Recheck inside the write transaction. A manual preview can remain open while a
+    // worker imports or a sync pulls a correction/deletion from a different device.
+    @Transaction
+    open suspend fun importDeviceEntries(entries: List<Entry>, approved: List<DeviceCandidate>? = null): Int {
+        val selection = approved?.associateBy { it.entry.id }
+        val candidates = previewDeviceEntries(entries)
+        var saved = 0
+        for (item in candidates) {
+            val row = item.entry
+            if (selection == null) {
+                if (!item.automatic) continue
+            } else {
+                val review = selection[row.id] ?: continue
+                if (review.entry != row || review.previous != item.previous ||
+                    item.possibleDuplicate && !review.possibleDuplicate) continue
+            }
+            edit(row.id, row.kind.wireName, row.toData().toString(), false)
+            rememberDevice(row.deviceSnapshot())
+            saved++
+        }
+        return saved
     }
 
     // A 422 means validation rejected the entire transaction before any writes.
@@ -166,6 +217,7 @@ abstract class HealthDao {
     @Transaction
     open suspend fun resolve(expected: StoredRecord, keepLocal: Boolean) {
         check(read(expected.id) == expected)
+        forgetDevice(expected.id)
         put(expected.resolve(keepLocal))
     }
 
@@ -207,7 +259,7 @@ abstract class HealthDao {
     }
 }
 
-@Database(entities = [StoredRecord::class, Outbox::class, Checkpoint::class], version = 2, exportSchema = false)
+@Database(entities = [StoredRecord::class, Outbox::class, Checkpoint::class, DeviceSnapshot::class], version = 3, exportSchema = false)
 abstract class HealthDatabase : RoomDatabase() {
     abstract fun dao(): HealthDao
 
@@ -215,6 +267,11 @@ abstract class HealthDatabase : RoomDatabase() {
         val migration1To2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE Checkpoint ADD COLUMN cursorKey TEXT")
+            }
+        }
+        val migration2To3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE DeviceSnapshot (id TEXT NOT NULL PRIMARY KEY, stamp TEXT NOT NULL)")
             }
         }
     }

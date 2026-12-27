@@ -4,6 +4,7 @@ import os
 import subprocess
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,6 +22,12 @@ def render(*args):
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_photo_recognition_needs_its_own_opt_in(self):
+        with patch.dict(os.environ, INSTALL_AI="true", AI_PHOTO_ENABLED=""):
+            self.assertEqual(render()["api"]["environment"]["AI_PHOTO_ENABLED"], "false")
+        with patch.dict(os.environ, AI_PHOTO_ENABLED="true"):
+            self.assertEqual(render()["api"]["environment"]["AI_PHOTO_ENABLED"], "true")
+
     def test_internal_services_publish_nothing(self):
         services = render()
         self.assertEqual(set(services), {"api", "db"})

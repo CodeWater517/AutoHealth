@@ -13,7 +13,7 @@ from ..models import Record
 from .evidence import METHODS
 from .models import Item
 from .observations import Finding, display_label
-from .skills import LIFTS
+from .skills import named_movements
 
 ACTIONS = {
     "pause_and_consult": "你反馈了不适，请先暂停相关训练并咨询专业人员。",
@@ -56,11 +56,7 @@ class PlanDraftAgent:
         candidates = [
             o for o in observations if o.data.get("sets") or o.data.get("setDetails")
         ]
-        labels = set(LIFTS) | {o.data["name"] for o in candidates}
-        requested = {name for name in labels if name in text}
-        requested = {
-            n for n in requested if not any(n != m and n in m for m in requested)
-        }
+        requested = set(named_movements(text, {o.data["name"] for o in candidates}))
         if not requested and not re.search(
             r"(?:最近一次|上一次|上次)(?:的)?(?:力量)?训练", text
         ):
@@ -112,7 +108,7 @@ class PlanDraftAgent:
 
 def active_plans(db, uid):
     plans = db.execute(
-        select(Record.id, Record.data["title"].as_string(), Record.data["exercises"])
+        select(Record.id, Record.data)
         .where(
             Record.user_id == uid,
             Record.kind == "plan",
@@ -123,25 +119,32 @@ def active_plans(db, uid):
     ).all()
     if not plans:
         return []
-    lessons = dict(
-        db.execute(
+    # Feedback belongs to the snapshot originally accepted. A manually edited
+    # plan cannot receive more feedback on that snapshot, or inherit its state.
+    snapshots = dict(plans)
+    lessons = {
+        identifier: feedback
+        for identifier, data, feedback in db.execute(
             select(
-                Item.content["record_id"].as_string(), Item.content["feedback"]
+                Item.content["record_id"].as_string(),
+                Item.content["data"],
+                Item.content["feedback"],
             ).where(
                 Item.user_id == uid,
                 Item.category == "intervention",
-                Item.content["record_id"].as_string().in_([p[0] for p in plans]),
+                Item.content["record_id"].as_string().in_(snapshots.keys()),
             )
-        ).all()
-    )
+        )
+        if data == snapshots.get(identifier)
+    }
     return [
         {
             "record_id": identifier,
-            "title": title,
-            "exercises": exercises,
+            "title": data["title"],
+            "exercises": data["exercises"],
             "feedback": lessons.get(identifier) or [],
         }
-        for identifier, title, exercises in plans
+        for identifier, data in plans
     ]
 
 
@@ -228,11 +231,10 @@ class PlanReviewAgent:
             )
         return Finding(
             {"plans": plans},
-            "按当前激活计划核对。" + "\n".join(lines[:5])
+            "按计划中的动作名称汇总训练记录。\n" + "\n".join(lines[:5])
             if lines
             else "暂无激活计划，可以先查看并确认一份训练计划。",
             METHODS["plan_review"].papers,
-            ("同名记录不能证明按计划执行，缺失也不代表未训练。",),
         )
 
     @classmethod
@@ -316,5 +318,4 @@ def goal_review(data):
         {"goal": goal, "adopted": adopted, "next_action": action},
         text,
         ("monitoring",),
-        ("记录用于回顾，不能证明目标已经达成。",),
     )

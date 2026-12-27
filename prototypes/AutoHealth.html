@@ -1,0 +1,1801 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#edf3f1">
+<title>AutoHealth · 原版与 codeWaterDesign V1 对比</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--green:#00816b;--ink:#152f2b;--dim:#627570;--line:#e7eeeb;--ease:cubic-bezier(.2,.72,.2,1);--spring:cubic-bezier(.2,.84,.28,1.12);--time:1;--dur:calc(310ms * var(--time));--short:calc(165ms * var(--time));font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Microsoft Yahei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+body{margin:0;background:radial-gradient(ellipse at 15% 30%,#dcefe8,transparent 58%),radial-gradient(ellipse at 88% 73%,#e1e9ed,transparent 59%),#f3f5f2;height:100vh;height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit;border:none;background:none;padding:0;min-width:0}
+button{cursor:pointer;touch-action:manipulation;transition:scale var(--short) var(--ease),background-color var(--short),color var(--short)}
+button:active{scale:.97}button:focus-visible,a:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid #217967;outline-offset:2px}
+svg{display:block;flex-shrink:0;overflow:visible}
+h1,h2,h3,p{margin:0}
+button,a,.graph,.status,.ruler{user-select:none;-webkit-user-select:none}
+.row,.between,.center,.label{display:flex;align-items:center}
+.between{justify-content:space-between}
+.center{justify-content:center}
+.row,.label{gap:7px}
+[hidden]{display:none!important}
+.toolbar{height:72px;padding:0 clamp(18px,3.3vw,62px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.brand{font-weight:680;font-size:21px;letter-spacing:-.8px;gap:10px}
+.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#1abd98,#007865);color:white;box-shadow:inset 0 1px 1px #ffffff70,0 3px 8px #094f4820}
+.demo{font-size:12px;letter-spacing:0;font-weight:500;border-left:1px solid #baccc6;padding-left:13px;color:#61786f;margin-left:3px}
+.mode,.tools{display:flex;align-items:center;gap:4px}
+.mode{background:#2444380d;border-radius:40px;padding:4px}
+.toolbar button{height:34px;gap:6px;border-radius:30px;padding:0 15px;font-size:13px;font-weight:550;color:#526762}
+.mode button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #09271f13;color:var(--ink)}
+.tools{justify-content:end;gap:9px}
+.tools button{height:39px;border:1px solid #213c3212;background:#ffffff70;color:#314f48}
+.tools button[aria-pressed=true]{background:#153e36;color:white}
+.tools button:hover,.mode button:hover{box-shadow:0 2px 10px #11271e15}
+.scene{display:flex;align-items:center;justify-content:center;gap:clamp(24px,5.8vw,112px);height:calc(100% - 72px);padding-bottom:10px;padding-top:25px}
+.slot{position:relative;flex-shrink:0}
+.device{width:422px;height:872px;transform-origin:top left;position:absolute;inset:0;padding:9px;border-radius:61px;background:linear-gradient(120deg,#7c8585,#2b3030 12%,#555f5e 23%,#262b2c 40%,#151919 79%,#69716f);box-shadow:0 36px 60px -25px #12312b38,0 15px 22px -12px #27362f2e,inset 0 0 0 1px #8f9998,inset 0 0 1px 3px #111719,inset 0 0 0 9px #090b0b}
+.phone{isolation:isolate;position:relative;width:100%;height:100%;overflow:hidden;border-radius:52px;background:linear-gradient(155deg,#def4ea 0%,#f3f8f5 36%,#f0f5f3 79%,#e7f1ec);container-type:inline-size}
+.status{position:absolute;z-index:12;top:0;left:0;right:0;height:53px;padding:0 33px;font-weight:650;color:#101b1a;font-size:16px;pointer-events:none}
+.status:before{content:"";position:absolute;top:10px;height:32px;width:108px;left:50%;translate:-50% 0;border-radius:60px;background:#080909}
+.status b{margin-left:9px;letter-spacing:-.25px}
+.homebar{pointer-events:none;position:absolute;bottom:8px;z-index:16;left:50%;translate:-50% 0;width:125px;height:5px;border-radius:8px;background:#0d1917}
+.app{position:absolute;inset:0}
+.scroll{overflow-anchor:none;position:absolute;inset:52px 0 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:9px 19px 123px;scroll-padding-bottom:110px}
+::-webkit-scrollbar{display:none}
+.app:before{content:"";position:absolute;z-index:2;pointer-events:none;inset:51px 0 auto;height:6px;background:linear-gradient(#e5f5ee,transparent)}
+.top{margin:4px 3px 20px;min-height:50px}
+h1{font-size:31px;line-height:1.19;letter-spacing:-1px;font-weight:730}
+.sub{font-size:14px;color:var(--dim);font-weight:500}
+.date{margin-top:4px;font-weight:500;color:#58756b;font-size:14px}
+.round{width:43px;height:43px;display:grid;place-items:center;border-radius:50%;background:#ffffffd6;box-shadow:0 2px 7px #2147350a,inset 0 0 0 1px #ffffff66}
+.round.dark,.primary{background:#007e68;color:white;box-shadow:0 4px 9px #00775c1c,inset 0 1px #ffffff2b}
+.round:active{scale:.9}
+h2,.title{font-size:19px;letter-spacing:-.45px;font-weight:665}
+.block{background:#ffffffed;border-radius:26px;box-shadow:0 2px 5px #23473f04,0 7px 24px #24473a04,inset 0 0 0 1px #ffffffaf;padding:18px;position:relative;width:100%;text-align:left}
+.head{margin:19px 3px 10px;min-height:28px}
+.more{font-size:14px;color:var(--dim);gap:2px;min-height:32px}
+.arrow{color:#91a69f}
+.hero{padding:18px 18px 19px}
+.hero .ringsRow{margin:12px -4px 0 -8px;gap:13px;display:flex;align-items:center}
+.rings{position:relative;width:56%;flex-shrink:0;aspect-ratio:1}
+.rings>svg{width:100%;height:100%}
+.met{position:absolute;inset:0;flex-direction:column;font-size:24px;font-weight:690;letter-spacing:-1px;line-height:1.15}
+.met small{font-size:11px;color:var(--dim);letter-spacing:.3px;margin-top:3px;font-weight:500}
+.legend{display:flex;flex-direction:column;gap:11px;flex:1}
+.legend button{line-height:1.23}.legend button .unit{white-space:nowrap}.legend button .label{margin-bottom:2px}
+.label{font-size:14px;line-height:20px;color:#4e625e;font-weight:520;gap:5px}
+.label svg{color:var(--accent)}
+strong,.num{font-weight:660;font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1.15}
+.legend strong{font-size:23px}
+.unit{font-size:13px;color:var(--dim);letter-spacing:0;font-weight:480;margin-left:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{padding:14px 16px 12px;border-radius:23px;overflow:hidden}
+.tile .num{font-size:28px;margin:6px 0 7px}
+.tile .label{font-weight:570;color:var(--ink)}
+.tile .spark{width:100%;height:38px}
+.tile .arrow{margin-right:-5px}
+.dock{position:absolute;bottom:26px;left:5.5%;width:89%;padding:5px;z-index:5;display:flex;background:rgba(255,255,255,.86);backdrop-filter:blur(28px) saturate(165%);-webkit-backdrop-filter:blur(28px) saturate(165%);border-radius:50px;box-shadow:0 7px 25px #174e391c,0 1px 4px #1a3e300f,inset 0 0 0 1px #fff}
+.phone:after{content:"";position:absolute;inset:auto 0 0;height:124px;background:linear-gradient(transparent,#eef5f2bd 35%,#edf4f2 86%);pointer-events:none;z-index:3}
+.dock button{flex:1;z-index:1;gap:3px;height:56px;color:#50625e;flex-direction:column;font-size:11.5px;font-weight:540}
+.dock i,.segment i{position:absolute;background:#daf3e9;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:40px;transition:transform var(--dur) var(--spring)}
+.dock button[aria-pressed=true]{color:#007862;font-weight:680}
+.dock button[aria-pressed=true] svg{stroke-width:2.4}
+.dock button:active svg{scale:.88}
+.detailTop{margin:3px 0 18px}
+.detailTop h1{font-size:21px;letter-spacing:0}
+.segment{position:relative;display:flex;border-radius:16px;background:#203f380f;padding:4px;margin:0 0 15px}
+.segment button{height:36px;z-index:1;flex:1;font-size:14px;font-weight:560;color:#61736e}
+.segment button[aria-pressed=true]{color:#152f2b;font-weight:640}
+.segment i{inset:4px auto 4px 4px;background:white;width:calc((100% - 8px)/3);border-radius:12px;box-shadow:0 1px 5px #2d453419}
+.chartCard{padding:20px 19px 16px}
+.chartCard .num{font-size:44px;margin-top:4px;line-height:1.12}
+.chartCard .num .unit{font-size:18px;margin-left:6px}
+.change{display:flex;align-items:center;gap:3px;font-size:14px;line-height:22px;color:var(--accent);font-weight:560}
+.graph{margin:15px 0 10px;position:relative;cursor:crosshair;touch-action:pan-y}
+.graph>svg{width:100%;height:auto}
+.graph text{font:11.5px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;fill:#768783}
+.stats{display:flex;padding-top:14px;border-top:1px solid var(--line);text-align:center}
+.stats>div{flex:1;position:relative}
+.stats>div+div:before{content:"";position:absolute;width:1px;background:var(--line);height:68%;top:16%;left:0}
+.stats strong{font-size:19px;display:block;margin-top:4px}
+.stats .sub{font-size:13px}
+.list{padding:0 17px;border-radius:23px}
+.item{width:100%;min-height:62px;gap:8px;text-align:left;padding:10px 0;display:flex;align-items:center}
+.item+.item{border-top:1px solid var(--line)}
+.item span.sub{display:block;font-size:13px;margin-top:3px}
+.item b{font-weight:570;font-size:15px}
+.item strong{font-size:18px;letter-spacing:-.03em}
+.grow{flex:1;min-width:0}
+.pict{height:36px;width:36px;display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--accent) 9%,white);color:var(--accent)}
+.item .spark{width:19%;height:32px}
+.bars{display:flex;align-items:end;gap:10px;height:119px;margin-top:20px}
+.bars>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;gap:8px;text-align:center;font-size:12px;color:var(--dim)}
+.bars i{display:block;background:linear-gradient(#29c59d,#65dabe);border-radius:6px;transform-origin:bottom}
+.primary{border-radius:19px;font-weight:600;min-height:50px;width:100%;margin-top:18px}
+.ask{background:#e2f3ec;color:#006650;border-radius:18px;padding:12px 15px;margin:10px 0 0 auto;display:block;text-align:left}
+.bubble{margin-top:12px;white-space:pre-line;line-height:1.7}
+.avatar{width:65px;height:65px;background:linear-gradient(130deg,#96e8ce,#007563);border-radius:50%;color:white;font-size:25px}
+.overlay{position:absolute;inset:0;z-index:10;background:#0a27263d;display:flex;align-items:end;opacity:0;transition:opacity var(--dur) var(--ease)}
+.sheet{width:100%;background:#f6f9f7;border-radius:36px 36px 0 0;padding:0 21px 39px;max-height:90%;overflow:auto;overscroll-behavior:contain;transform:translateY(102%);transition:transform var(--dur) var(--ease);box-shadow:0 -16px 44px #002c1c0a}
+.overlay.open{opacity:1}
+.open .sheet{transform:none}
+.grip{height:32px;touch-action:none;cursor:grab}
+.grip:before{content:"";background:#c0cbc7;width:39px;height:5px;border-radius:6px}
+.sheet h2{font-size:21px}
+.sheet .round{width:36px;height:36px}
+.inputrow{display:flex;background:white;padding:13px;border-radius:19px;margin-top:16px;align-items:center;gap:9px}
+.inputrow input,.inputrow select{flex:1;text-align:right;width:100%;font-size:17px}
+.reading{padding:28px 0 12px;gap:12px}
+.reading input{font-size:42px;width:146px;font-weight:640;letter-spacing:-1px;text-align:center}
+.ruler{height:65px;cursor:ew-resize;position:relative;touch-action:none;background:repeating-linear-gradient(to right,#9fb3ae 0 1px,transparent 1px 12px) center 14px/120px 16px repeat-x,repeating-linear-gradient(to right,#78968d 0 1.5px,transparent 1.5px 60px) center 14px/120px 32px repeat-x;mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.ruler:before{content:"";position:absolute;left:50%;height:51px;width:3px;background:var(--green);border-radius:5px}
+.toast{position:absolute;z-index:15;bottom:108px;left:50%;translate:-50% 0;pointer-events:none;border-radius:40px;background:#142e28ed;color:white;padding:11px 18px;font-size:14px;white-space:nowrap}
+.confirm{color:#aa453e;text-align:center;width:100%;padding:14px 0 0}
+@container(max-width:365px){
+.scroll{padding-inline:13px}.block{padding:13px}.list{padding:0 12px}.legend{gap:6px}.legend strong{font-size:20px}.hero .ringsRow{gap:5px}.rings{width:52%}.unit{font-size:12px}.grid{gap:9px}.tile .num{font-size:25px}.sheet{padding-inline:14px}.status{padding-inline:20px}.met{font-size:19px}.met small{font-size:10px}.item{gap:5px}
+}
+@media(max-width:910px){.demo,.tools span{display:none}.tools button{padding:0;width:39px}.scene{gap:18px}}
+@media(max-width:670px){
+.toolbar{height:52px;padding:0 12px;gap:5px}.brand{font-size:0;gap:0}.logo{height:31px;width:31px}.mode button{padding:0 11px;font-size:12px;height:30px}.mode svg{display:none}.tools{gap:5px}.tools button{height:32px;width:32px}.scene{height:calc(100% - 52px);padding:0}
+}
+@media(max-width:520px){
+.single .device{width:100%;height:100%;padding:0;background:none;box-shadow:none}.single .phone{border-radius:26px 26px 0 0}.single .status,.single .homebar,.single .app:before{display:none}.single .scroll{top:0;padding-top:16px}.single .dock{bottom:max(12px,env(safe-area-inset-bottom))}.single .scroll{padding-bottom:125px}
+}
+.scroll.can-back{touch-action:pan-y;transform-origin:left center}
+.scroll.can-back .graph{touch-action:pan-y}
+@media(max-width:670px){.demo{display:inline-block;border:none;font-size:10px;padding:0;margin-left:6px;line-height:1.15;width:21px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation:none!important}}
+.version{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 10px);font-size:14px;letter-spacing:.01em;white-space:nowrap;font-weight:610;color:#435954}
+.version:before{display:inline-block;content:"";width:7px;height:7px;border-radius:50%;background:#81928a;margin-right:8px;vertical-align:2px}
+.slot:last-child .version:before{background:#029372}
+.legacy iframe{border:0;width:100%;height:100%;display:block}
+.legacy:after{display:none}
+.comparePicker{position:relative;background:#ffffff80;border:1px solid #213c3212;border-radius:30px;display:flex;align-items:center;height:39px;padding:0 12px;gap:4px;font-size:13px;font-weight:550;color:#314f48;white-space:nowrap}
+.comparePicker select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.comparePicker:focus-within{outline:2px solid var(--green)}
+.comparePicker svg{rotate:90deg}
+@media(max-width:1110px){.tools button span{display:none}.tools button{padding:0;width:39px}.toolbar{padding-inline:15px}.mode button{padding:0 10px}}
+@media(max-width:800px){.mode svg{display:none}.brand{font-size:0;gap:0}.toolbar{gap:4px}.tools{gap:4px}.comparePicker{padding-inline:8px}}
+@media(max-width:670px){.scene:not(.single){padding-top:25px}.scene.single{padding-top:0}.scene.single .version{display:none}.version{font-size:11px}.version:before{margin-right:4px}.comparePicker{font-size:12px;height:32px}.tools{gap:3px}.mode button{padding:0 8px}.toolbar{padding-inline:6px}.demo{display:none}.logo{width:28px;height:28px}.tools button{height:30px;width:30px}.mode{gap:0}.toolbar{grid-template-columns:auto auto auto;justify-content:space-between}}
+@media(max-width:390px){.mode button{padding:0 6px}.comparePicker{padding:0 5px}.comparePicker svg{display:none}.toolbar{gap:2px}}
+</style>
+</head>
+<body>
+<header class="toolbar">
+<div class="brand row"><div class="logo center"><svg width="26" height="26" viewBox="0 0 28 28"><path d="M2 15h5l4-10 6 18 4-11 2 3h3" stroke="white" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.7"/></svg></div>AutoHealth</div>
+<div class="mode" aria-label="显示模式"></div><div class="tools"></div>
+</header>
+<main class="scene"></main>
+<!-- Embedded interactive prototype from AutoHealth_v1.1.html, with in-memory demo state. -->
+<script type="application/json" id="original-sample">{"profile":{"id":0,"name":"CodeWater","heightCm":184.5,"workActivity":"以久坐为主","age":23,"description":"虚构的办公室职员，工作日通勤，通常每周做两到三次力量训练，偶尔在公园慢跑。","synthetic":true},"startDate":"2026-11-07","endDate":"2026-12-06","goal":"增肌","adopted":false,"entries":[{"id":"65341812-4197-58c0-a6cb-7d719465a1d3","kind":"health","name":"步数","date":"2026-12-06","measure":"步数","amount":5282,"source":"模拟手环"},{"id":"8076bfc0-20eb-5abb-8805-61d8c594b85c","kind":"health","name":"睡眠时长","date":"2026-12-06","measure":"睡眠时长","amount":7.7,"source":"模拟手环"},{"id":"fdbc41e9-0c4e-5406-8159-b3dbf9898cc8","kind":"health","name":"静息心率","date":"2026-12-06","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"207406eb-44f1-5aeb-aebe-332696446ef3","kind":"health","name":"心率变异性","date":"2026-12-06","measure":"心率变异性","amount":53,"source":"模拟手环"},{"id":"aca060e7-04ab-5cb3-9e49-6ce4bb2aca3a","kind":"health","name":"晨间体重","date":"2026-12-06","measure":"体重","amount":75.1,"previousSampleAmount":68.6,"measuredTime":"08:09","source":"模拟体脂秤"},{"id":"6c2b2a6b-37ea-5f37-bfb1-0d4e4643ab1f","kind":"health","name":"体脂率","date":"2026-12-06","measure":"体脂率","amount":18.6,"measuredTime":"08:09","source":"模拟体脂秤"},{"id":"2d99a6e2-e0d3-5d29-9826-0a6206d5e2b9","kind":"health","name":"瘦体重","date":"2026-12-06","measure":"瘦体重","amount":61.1,"previousSampleAmount":55.8,"measuredTime":"08:09","source":"模拟体脂秤"},{"id":"d5c8d036-afa4-5a43-b640-5104d8cd631e","kind":"health","name":"腰围","date":"2026-12-06","measure":"腰围","amount":79.1,"source":"模拟手动测量"},{"id":"ef282a96-9aa2-5fab-a064-452c6ab68e25","kind":"training","name":"杠铃卧推","date":"2026-12-06","amount":47.5,"sets":4,"reps":8,"rpe":6.5,"duration":17,"burn":84,"source":"模拟训练日志"},{"id":"991b6525-6f04-5fe6-b61e-3bfb1c5d0d90","kind":"training","name":"坐姿划船","date":"2026-12-06","amount":45,"sets":3,"reps":10,"rpe":7.5,"duration":14,"burn":66,"source":"模拟训练日志"},{"id":"06eac601-1ac8-5b84-82ca-ae3da1074d2c","kind":"training","name":"侧平举","date":"2026-12-06","amount":6,"sets":3,"reps":12,"rpe":7,"duration":9,"burn":44,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"1b1c85fb-66a8-5c41-a3f2-c2bbbb3ac4a7","kind":"food","name":"牛肉粉配卤蛋","date":"2026-12-06","meal":"早餐","amount":541,"protein":26,"carbs":71,"fat":17,"source":"模拟饮食日志"},{"id":"bd244656-dca5-5ece-b387-d4bfcd4f9f84","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-12-06","meal":"午餐","amount":716,"protein":35,"carbs":90,"fat":24,"source":"模拟饮食日志"},{"id":"32783c27-5819-52c6-87e9-c99b1634cf5f","kind":"food","name":"鸡肉土豆炖菜配米饭","date":"2026-12-06","meal":"晚餐","amount":829,"protein":44,"carbs":107,"fat":25,"source":"模拟饮食日志"},{"id":"6ba3d2f1-3394-5f5e-92aa-16996cd02565","kind":"food","name":"酸奶和一小把坚果","date":"2026-12-06","meal":"加餐","amount":278,"protein":13,"carbs":25,"fat":14,"source":"模拟饮食日志"},{"id":"29eeb107-c082-5557-b74d-a8899db63757","kind":"health","name":"步数","date":"2026-12-05","measure":"步数","amount":6083,"source":"模拟手环"},{"id":"52c31f62-4928-5dab-9f69-5c3e40dc21ae","kind":"health","name":"睡眠时长","date":"2026-12-05","measure":"睡眠时长","amount":8.0,"source":"模拟手环"},{"id":"24f8d066-24c1-50cd-a234-ddbdade580b3","kind":"health","name":"静息心率","date":"2026-12-05","measure":"静息心率","amount":62,"source":"模拟手环"},{"id":"9de84819-1afe-58ff-b56e-09b75f6d7e4f","kind":"health","name":"心率变异性","date":"2026-12-05","measure":"心率变异性","amount":59,"source":"模拟手环"},{"id":"8db00944-f5a0-504c-a7f0-160dbbf65c50","kind":"health","name":"晨间体重","date":"2026-12-05","measure":"体重","amount":75.4,"previousSampleAmount":68.5,"measuredTime":"08:41","source":"模拟体脂秤"},{"id":"3637d810-9059-508e-95e9-dc7a188f5c33","kind":"food","name":"小米粥、肉包和豆浆","date":"2026-12-05","meal":"早餐","amount":563,"protein":24,"carbs":83,"fat":15,"source":"模拟饮食日志"},{"id":"16fecb62-500b-5919-b22a-7140b3bc584f","kind":"food","name":"香菇鸡丁盖饭和紫菜汤","date":"2026-12-05","meal":"午餐","amount":787,"protein":37,"carbs":108,"fat":23,"source":"模拟饮食日志"},{"id":"e21354cc-97a3-57cb-97e7-8f4b48dfb6cf","kind":"food","name":"香煎鲈鱼、米饭和时蔬","date":"2026-12-05","meal":"晚餐","amount":686,"protein":39,"carbs":83,"fat":22,"source":"模拟饮食日志"},{"id":"19cd87ad-b6dd-596d-b31e-d31f1f985aac","kind":"health","name":"步数","date":"2026-12-04","measure":"步数","amount":7342,"source":"模拟手环"},{"id":"e57471d3-ca87-5fbe-ba03-e703a7582e6a","kind":"health","name":"睡眠时长","date":"2026-12-04","measure":"睡眠时长","amount":7.1,"source":"模拟手环"},{"id":"a9e29918-b883-5ae5-944d-c35f7ec99390","kind":"health","name":"静息心率","date":"2026-12-04","measure":"静息心率","amount":60,"source":"模拟手环"},{"id":"da734113-0caf-53d9-96b5-917acf152d07","kind":"health","name":"心率变异性","date":"2026-12-04","measure":"心率变异性","amount":54,"source":"模拟手环"},{"id":"ff9003d9-dc5f-568b-b43a-72c90ee1f2c8","kind":"training","name":"高脚杯深蹲","date":"2026-12-04","amount":20,"sets":3,"reps":10,"rpe":8,"duration":18,"burn":82,"source":"模拟训练日志"},{"id":"73434ce6-7a9f-5bd5-b140-1ecd7b5997ad","kind":"training","name":"哑铃卧推","date":"2026-12-04","amount":16,"sets":3,"reps":10,"rpe":7.5,"duration":13,"burn":60,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"b12a87e9-7c2f-5770-9857-7a33eef04330","kind":"training","name":"高位下拉","date":"2026-12-04","amount":37.5,"sets":3,"reps":10,"rpe":7.5,"duration":9,"burn":44,"source":"模拟训练日志"},{"id":"e95bf262-d4c7-5006-b0bd-851f8e29a3b4","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-12-04","meal":"早餐","amount":609,"protein":28,"carbs":68,"fat":25,"source":"模拟饮食日志"},{"id":"5e2e0bf7-6f19-57dd-8be4-3256b60f351c","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-12-04","meal":"午餐","amount":823,"protein":40,"carbs":105,"fat":27,"source":"模拟饮食日志"},{"id":"18b825ee-faa7-53a9-9152-2ae41553f108","kind":"food","name":"清炒虾仁、蒸南瓜和米饭","date":"2026-12-04","meal":"晚餐","amount":758,"protein":42,"carbs":98,"fat":22,"source":"模拟饮食日志"},{"id":"74d906e2-0b26-5e9d-b658-24dc78e6d16a","kind":"food","name":"黑芝麻糊和牛奶","date":"2026-12-04","meal":"加餐","amount":279,"protein":11,"carbs":34,"fat":11,"source":"模拟饮食日志"},{"id":"a99f44d6-39b3-50e8-8047-e00e68d90567","kind":"health","name":"步数","date":"2026-12-03","measure":"步数","amount":6863,"source":"模拟手环"},{"id":"d4e69c82-58e0-5acc-8489-34effbf4f98a","kind":"health","name":"晨间体重","date":"2026-12-03","measure":"体重","amount":75.6,"previousSampleAmount":68.7,"measuredTime":"07:19","source":"模拟体脂秤"},{"id":"b2a8e096-c0f2-5b73-a801-7b42539f5659","kind":"food","name":"燕麦牛奶、香蕉和水煮蛋","date":"2026-12-03","meal":"早餐","amount":575,"protein":25,"carbs":76,"fat":19,"source":"模拟饮食日志"},{"id":"62e5cda1-77f6-5a8e-8ff0-58f91af28eb6","kind":"food","name":"香菇鸡丁盖饭和紫菜汤","date":"2026-12-03","meal":"午餐","amount":787,"protein":37,"carbs":108,"fat":23,"source":"模拟饮食日志"},{"id":"29f8fa0d-709d-5a42-aebb-97e7048ef60c","kind":"food","name":"蘑菇肉酱意面和沙拉","date":"2026-12-03","meal":"晚餐","amount":721,"protein":34,"carbs":90,"fat":25,"source":"模拟饮食日志"},{"id":"0cb1fc37-8fcf-539a-b67c-38a0bbda55ce","kind":"health","name":"步数","date":"2026-12-02","measure":"步数","amount":7695,"source":"模拟手环"},{"id":"7814d0a4-a31e-5cf0-8bae-5d09c30d2a2a","kind":"health","name":"睡眠时长","date":"2026-12-02","measure":"睡眠时长","amount":7.3,"source":"模拟手环"},{"id":"27a3e955-c36e-599f-b74e-04e69b6cde1a","kind":"health","name":"静息心率","date":"2026-12-02","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"5daf82d5-71ac-5d2e-b67c-b01d4c53e105","kind":"health","name":"心率变异性","date":"2026-12-02","measure":"心率变异性","amount":57,"source":"模拟手环"},{"id":"192b45c1-d5ab-58b0-ad10-a4aac27a6b9d","kind":"health","name":"晨间体重","date":"2026-12-02","measure":"体重","amount":75.2,"previousSampleAmount":68.6,"measuredTime":"07:08","source":"模拟体脂秤"},{"id":"f3ad601c-3fba-5f90-8059-339106c3dddd","kind":"training","name":"杠铃深蹲","date":"2026-12-02","amount":47.5,"sets":4,"reps":8,"rpe":8,"duration":18,"burn":89,"source":"模拟训练日志"},{"id":"fd5872d4-dc51-504a-ab73-99f6e2b17041","kind":"training","name":"罗马尼亚硬拉","date":"2026-12-02","amount":37.5,"sets":3,"reps":10,"rpe":8,"duration":16,"burn":67,"source":"模拟训练日志"},{"id":"631e8578-3a8d-54ea-82f0-c19fead1e58f","kind":"training","name":"卷腹","date":"2026-12-02","amount":0,"sets":3,"reps":15,"rpe":7.5,"duration":8,"burn":37,"source":"模拟训练日志","notes":"自重动作。"},{"id":"6356cf5e-ff58-547f-a2cd-2a81dfdf0fd4","kind":"food","name":"燕麦牛奶、香蕉和水煮蛋","date":"2026-12-02","meal":"早餐","amount":525,"protein":23,"carbs":70,"fat":17,"source":"模拟饮食日志"},{"id":"ce525a35-25af-54bc-bf87-eca9a0d3a99a","kind":"food","name":"食堂鸡腿饭配青菜","date":"2026-12-02","meal":"午餐","amount":699,"protein":36,"carbs":87,"fat":23,"source":"模拟饮食日志"},{"id":"6dff1da1-9593-51f0-82d8-1d760aaaf16e","kind":"food","name":"鸡肉土豆炖菜配米饭","date":"2026-12-02","meal":"晚餐","amount":829,"protein":44,"carbs":107,"fat":25,"source":"模拟饮食日志"},{"id":"2afedfd5-d977-5fd4-be05-4d19fff06f61","kind":"food","name":"黑芝麻糊和牛奶","date":"2026-12-02","meal":"加餐","amount":258,"protein":10,"carbs":32,"fat":10,"source":"模拟饮食日志"},{"id":"03a22685-7cef-53a7-83b4-a17f7164c870","kind":"health","name":"步数","date":"2026-12-01","measure":"步数","amount":10741,"source":"模拟手环"},{"id":"b925166a-eb75-5056-aa6b-a06de5e44718","kind":"health","name":"睡眠时长","date":"2026-12-01","measure":"睡眠时长","amount":6.9,"source":"模拟手环"},{"id":"9560d972-7895-55e0-9c46-30d4cdeacc70","kind":"health","name":"静息心率","date":"2026-12-01","measure":"静息心率","amount":62,"source":"模拟手环"},{"id":"2c25779d-d7ff-5558-b208-85574bb8fd5b","kind":"health","name":"心率变异性","date":"2026-12-01","measure":"心率变异性","amount":50,"source":"模拟手环"},{"id":"42af0fc7-4f22-590d-b1a5-bf30344a8cb4","kind":"health","name":"晨间体重","date":"2026-12-01","measure":"体重","amount":74.9,"previousSampleAmount":68.4,"measuredTime":"07:40","source":"模拟体脂秤"},{"id":"d0540bdb-93cb-5ff5-8873-777b3c7af2f8","kind":"training","name":"跑步","date":"2026-12-01","mode":"cardio","duration":32,"distance":4.8,"burn":308,"source":"模拟训练日志","notes":"下班后在附近公园完成。"},{"id":"9fa2446a-bc67-593a-be4b-bb98ab25d46d","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-12-01","meal":"早餐","amount":609,"protein":28,"carbs":68,"fat":25,"source":"模拟饮食日志"},{"id":"ad1db0ac-7c8b-5cd3-9663-7b8dd899544f","kind":"food","name":"同事聚餐 · 烤鱼配米饭","date":"2026-12-01","meal":"午餐","amount":840,"source":"模拟饮食日志","notes":"热量为估算，未记录三大营养素。"},{"id":"8a287090-9072-5714-99cf-4455619f16e6","kind":"food","name":"番茄鸡蛋面配牛肉","date":"2026-12-01","meal":"晚餐","amount":739,"protein":35,"carbs":98,"fat":23,"source":"模拟饮食日志"},{"id":"7b1b9ecc-85c0-50b5-8c6e-3897dba7ad69","kind":"food","name":"全麦面包和酸奶","date":"2026-12-01","meal":"加餐","amount":328,"protein":16,"carbs":48,"fat":8,"source":"模拟饮食日志"},{"id":"7dee2169-810d-5ac3-b89c-0d5e5dc58b76","kind":"health","name":"步数","date":"2026-11-30","measure":"步数","amount":5247,"source":"模拟手环"},{"id":"bfd1d257-ad2a-5e92-997b-f77f14581a08","kind":"health","name":"睡眠时长","date":"2026-11-30","measure":"睡眠时长","amount":7.1,"source":"模拟手环"},{"id":"c20c96c5-f83e-5759-b9c6-b82dc6808e49","kind":"health","name":"静息心率","date":"2026-11-30","measure":"静息心率","amount":62,"source":"模拟手环"},{"id":"7a5c01c9-1fa7-5dd4-8fc4-1eece05f4954","kind":"health","name":"心率变异性","date":"2026-11-30","measure":"心率变异性","amount":50,"source":"模拟手环"},{"id":"690fac37-a2f2-5925-84a2-9a4cf20af8e7","kind":"health","name":"晨间体重","date":"2026-11-30","measure":"体重","amount":75.3,"previousSampleAmount":68.5,"measuredTime":"07:29","source":"模拟体脂秤"},{"id":"ead35423-969a-50a4-b6bb-5f2d61a350bb","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-11-30","meal":"早餐","amount":559,"protein":26,"carbs":62,"fat":23,"source":"模拟饮食日志"},{"id":"7cc169e6-9151-5c9b-bd77-a61f0a8de4ce","kind":"food","name":"菌菇牛肉面配卤蛋","date":"2026-11-30","meal":"午餐","amount":728,"protein":37,"carbs":91,"fat":24,"source":"模拟饮食日志"},{"id":"a80e463b-f6c0-5fc9-812e-c6b26a3f1a44","kind":"food","name":"家常豆腐、里脊肉和米饭","date":"2026-11-30","meal":"晚餐","amount":758,"protein":37,"carbs":94,"fat":26,"source":"模拟饮食日志"},{"id":"57789870-7844-5a80-8653-8f97c1e21967","kind":"health","name":"步数","date":"2026-11-29","measure":"步数","amount":6467,"source":"模拟手环"},{"id":"e9326be2-7adc-57d6-b306-9f343169b80b","kind":"health","name":"睡眠时长","date":"2026-11-29","measure":"睡眠时长","amount":7.8,"source":"模拟手环"},{"id":"cb749323-47fb-5703-bf61-baeca8003c10","kind":"health","name":"静息心率","date":"2026-11-29","measure":"静息心率","amount":58,"source":"模拟手环"},{"id":"7322fe0a-07f6-5dbc-8210-ea6bdd7f42e2","kind":"health","name":"心率变异性","date":"2026-11-29","measure":"心率变异性","amount":51,"source":"模拟手环"},{"id":"1f7fab70-fab3-5d54-8b51-688f529ee027","kind":"training","name":"杠铃卧推","date":"2026-11-29","amount":45,"sets":4,"reps":8,"rpe":7,"duration":18,"burn":85,"source":"模拟训练日志"},{"id":"08c33233-ae7b-573d-a13d-ffc72226a98d","kind":"training","name":"坐姿划船","date":"2026-11-29","amount":42.5,"sets":3,"reps":10,"rpe":6.5,"duration":14,"burn":69,"source":"模拟训练日志"},{"id":"57e7af5b-da63-548f-9ee7-4c3215f418c4","kind":"training","name":"侧平举","date":"2026-11-29","amount":6,"sets":3,"reps":12,"rpe":7,"duration":11,"burn":53,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"31e8746c-91a7-5aa4-aaaf-993057e79782","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-29","meal":"早餐","amount":548,"protein":27,"carbs":65,"fat":20,"source":"模拟饮食日志"},{"id":"5c52a6e5-77cb-5eb4-be3d-d7cbad250ad5","kind":"food","name":"鱼香肉丝、青菜和米饭","date":"2026-11-29","meal":"午餐","amount":685,"protein":30,"carbs":85,"fat":25,"source":"模拟饮食日志"},{"id":"0a2637bd-05f5-59af-9426-b24fb506b06d","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-29","meal":"晚餐","amount":737,"protein":34,"carbs":94,"fat":25,"source":"模拟饮食日志"},{"id":"b895b8f3-f1d3-575a-8b1c-cf8f6a6f5b2d","kind":"food","name":"全麦面包和酸奶","date":"2026-11-29","meal":"加餐","amount":299,"protein":15,"carbs":44,"fat":7,"source":"模拟饮食日志"},{"id":"479a1975-62cd-5660-b1fa-89104e6f7e30","kind":"health","name":"步数","date":"2026-11-28","measure":"步数","amount":4560,"source":"模拟手环"},{"id":"5c44f1f9-c089-5df0-aeaa-ff1a0e911dcf","kind":"health","name":"睡眠时长","date":"2026-11-28","measure":"睡眠时长","amount":8.3,"source":"模拟手环"},{"id":"2f057106-4435-52ad-be22-ad201ea1f897","kind":"health","name":"静息心率","date":"2026-11-28","measure":"静息心率","amount":59,"source":"模拟手环"},{"id":"e99c2ce9-7f93-5571-aaad-20c0a89510db","kind":"health","name":"心率变异性","date":"2026-11-28","measure":"心率变异性","amount":60,"source":"模拟手环"},{"id":"e27eb5c3-080a-5d21-ba62-87bceb4a8e03","kind":"health","name":"晨间体重","date":"2026-11-28","measure":"体重","amount":75.7,"previousSampleAmount":68.6,"measuredTime":"08:07","source":"模拟体脂秤"},{"id":"38119551-9057-51b9-9a9b-6574567eff7e","kind":"health","name":"体脂率","date":"2026-11-28","measure":"体脂率","amount":18.7,"measuredTime":"08:07","source":"模拟体脂秤"},{"id":"a465cbb0-f262-515c-8e36-3618ce561803","kind":"health","name":"瘦体重","date":"2026-11-28","measure":"瘦体重","amount":61.5,"previousSampleAmount":55.8,"measuredTime":"08:07","source":"模拟体脂秤"},{"id":"657fffdc-24a2-5cb5-a9ea-f0161f0cefb8","kind":"health","name":"腰围","date":"2026-11-28","measure":"腰围","amount":79.1,"source":"模拟手动测量"},{"id":"41487dda-e5d7-5732-8734-a81bb448248b","kind":"food","name":"牛肉粉配卤蛋","date":"2026-11-28","meal":"早餐","amount":603,"protein":29,"carbs":79,"fat":19,"source":"模拟饮食日志"},{"id":"dd49da39-cbf6-5485-8c06-4f9d83267350","kind":"food","name":"番茄牛腩、米饭和西兰花","date":"2026-11-28","meal":"午餐","amount":735,"protein":40,"carbs":92,"fat":23,"source":"模拟饮食日志"},{"id":"03e2076a-59fc-5038-901f-0e0249420ac0","kind":"food","name":"家常豆腐、里脊肉和米饭","date":"2026-11-28","meal":"晚餐","amount":692,"protein":34,"carbs":85,"fat":24,"source":"模拟饮食日志"},{"id":"acbacb83-f06b-519a-a648-1b4b8b47f0e1","kind":"food","name":"酸奶和一小把坚果","date":"2026-11-28","meal":"加餐","amount":240,"protein":11,"carbs":22,"fat":12,"source":"模拟饮食日志"},{"id":"72a3a2c2-0f0b-53ce-9916-1c7d4119fee3","kind":"health","name":"步数","date":"2026-11-27","measure":"步数","amount":8673,"source":"模拟手环"},{"id":"9d237b2a-1e8f-5e21-a40b-8e214b698f56","kind":"health","name":"睡眠时长","date":"2026-11-27","measure":"睡眠时长","amount":7.4,"source":"模拟手环"},{"id":"58a6a30c-400b-5061-8cde-237f95fddb6f","kind":"health","name":"静息心率","date":"2026-11-27","measure":"静息心率","amount":60,"source":"模拟手环"},{"id":"376b85d0-7ff0-529e-9095-408f41838ebc","kind":"health","name":"心率变异性","date":"2026-11-27","measure":"心率变异性","amount":55,"source":"模拟手环"},{"id":"51d5b155-6148-50c3-b1e7-fc30ac97cd37","kind":"health","name":"晨间体重","date":"2026-11-27","measure":"体重","amount":76.0,"previousSampleAmount":68.5,"measuredTime":"07:39","source":"模拟体脂秤"},{"id":"758f7eea-518c-5aa2-b2fb-0510f67cc53c","kind":"training","name":"杠铃深蹲","date":"2026-11-27","amount":45,"sets":3,"reps":8,"rpe":7.5,"duration":19,"burn":89,"source":"模拟训练日志","notes":"出差回来，今天少做一组。"},{"id":"040e3ca3-e33e-54f4-b3b2-7b6bb59acd03","kind":"training","name":"罗马尼亚硬拉","date":"2026-11-27","amount":35,"sets":3,"reps":10,"rpe":7.5,"duration":13,"burn":62,"source":"模拟训练日志"},{"id":"5c5b59f4-9801-5e6d-a9ab-b7b20344f49a","kind":"training","name":"卷腹","date":"2026-11-27","amount":0,"sets":3,"reps":15,"rpe":7.5,"duration":10,"burn":49,"source":"模拟训练日志","notes":"自重动作。"},{"id":"f84ed69a-4b41-51b8-a043-4cef893a5ff0","kind":"food","name":"小米粥、肉包和豆浆","date":"2026-11-27","meal":"早餐","amount":588,"protein":25,"carbs":86,"fat":16,"source":"模拟饮食日志"},{"id":"26b4371f-ab04-509a-88f6-09cae522641b","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-11-27","meal":"午餐","amount":823,"protein":40,"carbs":105,"fat":27,"source":"模拟饮食日志"},{"id":"0461d666-4b53-58d5-b004-0877eee98e66","kind":"food","name":"家常豆腐、里脊肉和米饭","date":"2026-11-27","meal":"晚餐","amount":791,"protein":39,"carbs":98,"fat":27,"source":"模拟饮食日志"},{"id":"f20e8c87-7b66-5593-8c7b-fee6bc512138","kind":"food","name":"香蕉和牛奶","date":"2026-11-27","meal":"加餐","amount":301,"protein":12,"carbs":43,"fat":9,"source":"模拟饮食日志"},{"id":"d3747c85-bb4b-5aaa-b4e6-ead44851cd3e","kind":"health","name":"步数","date":"2026-11-26","measure":"步数","amount":8076,"source":"模拟手环"},{"id":"e70b3c73-1aef-5a74-b513-475e731e4881","kind":"health","name":"睡眠时长","date":"2026-11-26","measure":"睡眠时长","amount":7.0,"source":"模拟手环"},{"id":"a8e7fb48-6c06-55b4-9d57-05af44f01e83","kind":"health","name":"静息心率","date":"2026-11-26","measure":"静息心率","amount":60,"source":"模拟手环"},{"id":"d0236fa6-357d-588a-958c-96b6b6c44e35","kind":"health","name":"心率变异性","date":"2026-11-26","measure":"心率变异性","amount":53,"source":"模拟手环"},{"id":"c26220a4-bcfe-58eb-b3b3-d0926f420231","kind":"health","name":"晨间体重","date":"2026-11-26","measure":"体重","amount":75.5,"previousSampleAmount":68.4,"measuredTime":"07:28","source":"模拟体脂秤"},{"id":"7fe4e24d-8a1e-5d68-b8a0-18ea169b9db5","kind":"food","name":"红薯、鸡蛋和牛奶","date":"2026-11-26","meal":"早餐","amount":479,"protein":21,"carbs":65,"fat":15,"source":"模拟饮食日志"},{"id":"67e07444-4585-5354-abd7-05ccbc6236a9","kind":"food","name":"菌菇牛肉面配卤蛋","date":"2026-11-26","meal":"午餐","amount":691,"protein":35,"carbs":86,"fat":23,"source":"模拟饮食日志"},{"id":"85862ad6-c6a9-5a18-8f29-d50ca7932b9a","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-26","meal":"晚餐","amount":807,"protein":37,"carbs":104,"fat":27,"source":"模拟饮食日志"},{"id":"dab24adb-da25-5167-91fe-14d44ea87713","kind":"health","name":"步数","date":"2026-11-25","measure":"步数","amount":11784,"source":"模拟手环"},{"id":"62dc3904-8fe4-551e-9895-59adc059d62b","kind":"health","name":"睡眠时长","date":"2026-11-25","measure":"睡眠时长","amount":6.6,"source":"模拟手环"},{"id":"dc720742-a97a-5271-96ce-4536b4210bde","kind":"health","name":"静息心率","date":"2026-11-25","measure":"静息心率","amount":63,"source":"模拟手环"},{"id":"f3b15794-943d-5d69-a469-23e0a9d9ff23","kind":"health","name":"心率变异性","date":"2026-11-25","measure":"心率变异性","amount":49,"source":"模拟手环"},{"id":"30bf5976-7a2f-5149-a4dc-bae7abb0d870","kind":"health","name":"晨间体重","date":"2026-11-25","measure":"体重","amount":75.1,"previousSampleAmount":68.6,"measuredTime":"07:17","source":"模拟体脂秤"},{"id":"58620b15-ab27-51ba-8a9f-5a51739ad7ce","kind":"training","name":"快走","date":"2026-11-25","mode":"cardio","duration":25,"distance":2.1,"burn":97,"source":"模拟训练日志","notes":"出差期间晚饭后步行。"},{"id":"ad9ed303-1f0c-51f8-b2ce-c50a4d0d4153","kind":"food","name":"鱼香肉丝、青菜和米饭","date":"2026-11-25","meal":"午餐","amount":731,"protein":32,"carbs":90,"fat":27,"source":"模拟饮食日志"},{"id":"a01631e5-ab83-5985-9a34-021e116a4ddc","kind":"food","name":"清炒虾仁、蒸南瓜和米饭","date":"2026-11-25","meal":"晚餐","amount":626,"protein":35,"carbs":81,"fat":18,"source":"模拟饮食日志"},{"id":"19f0389c-d67b-5517-ac46-1eb82eecab48","kind":"food","name":"奶酪三明治","date":"2026-11-25","meal":"加餐","amount":308,"protein":16,"carbs":34,"fat":12,"source":"模拟饮食日志"},{"id":"53beddb7-e9d9-5034-9023-abd5e80415bd","kind":"health","name":"步数","date":"2026-11-24","measure":"步数","amount":8814,"source":"模拟手环"},{"id":"7289bc81-80b8-5fcb-9fe9-01c6999bd3f4","kind":"health","name":"睡眠时长","date":"2026-11-24","measure":"睡眠时长","amount":6.0,"source":"模拟手环"},{"id":"21b271ef-38b2-544e-b43e-37a8092fa267","kind":"health","name":"静息心率","date":"2026-11-24","measure":"静息心率","amount":62,"source":"模拟手环"},{"id":"2b6cc711-f0fe-58bc-96a3-cb1053e03cdc","kind":"health","name":"心率变异性","date":"2026-11-24","measure":"心率变异性","amount":52,"source":"模拟手环"},{"id":"826118b3-a938-5b2c-bd08-2172c350ebc4","kind":"food","name":"牛肉粉配卤蛋","date":"2026-11-24","meal":"早餐","amount":541,"protein":26,"carbs":71,"fat":17,"source":"模拟饮食日志"},{"id":"21b46bff-414e-5fbc-a40d-4f43ac5131c0","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-24","meal":"晚餐","amount":807,"protein":37,"carbs":104,"fat":27,"source":"模拟饮食日志"},{"id":"5deb095f-0252-57bd-8b55-7bc8b08b3ed6","kind":"health","name":"步数","date":"2026-11-23","measure":"步数","amount":8121,"source":"模拟手环"},{"id":"19740980-f99a-536a-969a-3d381f535ad2","kind":"health","name":"睡眠时长","date":"2026-11-23","measure":"睡眠时长","amount":6.4,"source":"模拟手环"},{"id":"6c707ec4-e656-5ba1-985b-b0375b7d63b2","kind":"health","name":"静息心率","date":"2026-11-23","measure":"静息心率","amount":65,"source":"模拟手环"},{"id":"cb14b8fc-a4ec-50f5-97b3-921c33028dac","kind":"health","name":"心率变异性","date":"2026-11-23","measure":"心率变异性","amount":48,"source":"模拟手环"},{"id":"9e2224b8-731c-56c9-af12-a02b8fa00582","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-23","meal":"早餐","amount":523,"protein":26,"carbs":62,"fat":19,"source":"模拟饮食日志"},{"id":"b453dea2-7877-55cf-9094-d69c76fc496b","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-11-23","meal":"午餐","amount":786,"protein":38,"carbs":100,"fat":26,"source":"模拟饮食日志"},{"id":"8a71dd85-0a7f-5a73-b6b0-5f54b0011614","kind":"food","name":"出差简餐 · 牛肉盖饭","date":"2026-11-23","meal":"晚餐","amount":730,"source":"模拟饮食日志","notes":"热量为估算，未记录三大营养素。"},{"id":"99d27730-3a71-5969-8b50-520d2515f6bd","kind":"health","name":"步数","date":"2026-11-22","measure":"步数","amount":6432,"source":"模拟手环"},{"id":"e3f4651f-f2b4-554f-b81b-15c5931d7a05","kind":"health","name":"睡眠时长","date":"2026-11-22","measure":"睡眠时长","amount":8.1,"source":"模拟手环"},{"id":"68dbef3d-8c67-5aea-a961-8103a563876d","kind":"health","name":"静息心率","date":"2026-11-22","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"dc2d29b6-e9a3-57f7-afb6-eb390556f955","kind":"health","name":"心率变异性","date":"2026-11-22","measure":"心率变异性","amount":52,"source":"模拟手环"},{"id":"ef0b7bd6-8c2a-59fd-aa06-7fa6c0aa243a","kind":"health","name":"晨间体重","date":"2026-11-22","measure":"体重","amount":74.7,"previousSampleAmount":68.3,"measuredTime":"08:27","source":"模拟体脂秤"},{"id":"82d87267-d167-5564-a1da-f83bb3b843f9","kind":"training","name":"杠铃卧推","date":"2026-11-22","amount":45,"sets":4,"reps":8,"rpe":6.5,"duration":20,"burn":93,"source":"模拟训练日志"},{"id":"9a37458d-d1c5-5851-8b97-d5c41012d50d","kind":"training","name":"坐姿划船","date":"2026-11-22","amount":42.5,"sets":3,"reps":10,"rpe":7,"duration":14,"burn":62,"source":"模拟训练日志"},{"id":"54272ce3-6c7e-51da-8cdd-a273640ee738","kind":"training","name":"侧平举","date":"2026-11-22","amount":5,"sets":3,"reps":12,"rpe":7.5,"duration":10,"burn":45,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"87927afd-658c-5a6e-bca9-ab367c68b38b","kind":"food","name":"燕麦牛奶、香蕉和水煮蛋","date":"2026-11-22","meal":"早餐","amount":496,"protein":22,"carbs":66,"fat":16,"source":"模拟饮食日志"},{"id":"2d7aea6a-d2c8-5781-aced-11d43f860633","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-11-22","meal":"午餐","amount":786,"protein":38,"carbs":100,"fat":26,"source":"模拟饮食日志"},{"id":"22c21fc9-e54a-56e4-aa6a-f1a469155c5b","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-22","meal":"晚餐","amount":737,"protein":34,"carbs":94,"fat":25,"source":"模拟饮食日志"},{"id":"e7c339ff-cad8-5218-af03-44e7c3066811","kind":"food","name":"香蕉和牛奶","date":"2026-11-22","meal":"加餐","amount":280,"protein":11,"carbs":41,"fat":8,"source":"模拟饮食日志"},{"id":"0e8a4ab2-e907-560c-a8d3-08d6c42448f0","kind":"health","name":"步数","date":"2026-11-21","measure":"步数","amount":7393,"source":"模拟手环"},{"id":"a69b8b26-e0f8-55a9-abd8-bfbaca4f24d2","kind":"health","name":"睡眠时长","date":"2026-11-21","measure":"睡眠时长","amount":7.9,"source":"模拟手环"},{"id":"5279d530-77b1-50e6-9b89-0e90462d748d","kind":"health","name":"静息心率","date":"2026-11-21","measure":"静息心率","amount":58,"source":"模拟手环"},{"id":"e54c66ec-3861-5548-bb62-016e9f44b9da","kind":"health","name":"心率变异性","date":"2026-11-21","measure":"心率变异性","amount":50,"source":"模拟手环"},{"id":"f5f12c57-64b3-5f2d-8646-147ff2ac7c92","kind":"health","name":"晨间体重","date":"2026-11-21","measure":"体重","amount":74.9,"previousSampleAmount":68.5,"measuredTime":"08:16","source":"模拟体脂秤"},{"id":"a38fc4fe-6bec-5a0a-a691-abab43f361d5","kind":"health","name":"体脂率","date":"2026-11-21","measure":"体脂率","amount":18.6,"measuredTime":"08:16","source":"模拟体脂秤"},{"id":"6a9917ef-054e-5c38-bd22-d882aba5b8ff","kind":"health","name":"瘦体重","date":"2026-11-21","measure":"瘦体重","amount":61.0,"previousSampleAmount":55.8,"measuredTime":"08:16","source":"模拟体脂秤"},{"id":"2a21de5d-c2f6-5861-b240-b148373088cd","kind":"health","name":"腰围","date":"2026-11-21","measure":"腰围","amount":79.0,"source":"模拟手动测量"},{"id":"1fa0ec0d-0c08-5736-acb8-aebdc5f932af","kind":"food","name":"小米粥、肉包和豆浆","date":"2026-11-21","meal":"早餐","amount":608,"protein":26,"carbs":90,"fat":16,"source":"模拟饮食日志"},{"id":"bc015920-470a-5b1d-ad78-94a62a12cb09","kind":"food","name":"番茄牛腩、米饭和西兰花","date":"2026-11-21","meal":"午餐","amount":764,"protein":41,"carbs":96,"fat":24,"source":"模拟饮食日志"},{"id":"5b05a6d1-80db-57c2-a560-2997c6ea5db4","kind":"food","name":"鸡肉土豆炖菜配米饭","date":"2026-11-21","meal":"晚餐","amount":796,"protein":43,"carbs":102,"fat":24,"source":"模拟饮食日志"},{"id":"1059c5b0-6cf9-5eba-ae30-b0d0bb4922a1","kind":"health","name":"步数","date":"2026-11-20","measure":"步数","amount":7604,"source":"模拟手环"},{"id":"968ad616-434f-59ad-9640-e8c9b7d0999b","kind":"health","name":"睡眠时长","date":"2026-11-20","measure":"睡眠时长","amount":7.1,"source":"模拟手环"},{"id":"3ceadac7-c48d-563e-923f-ac13a1762687","kind":"health","name":"静息心率","date":"2026-11-20","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"876249b5-2341-524a-bb85-137e4d969628","kind":"health","name":"心率变异性","date":"2026-11-20","measure":"心率变异性","amount":55,"source":"模拟手环"},{"id":"0c474419-c7e0-5a76-8c6e-d8b7f2004311","kind":"health","name":"晨间体重","date":"2026-11-20","measure":"体重","amount":75.3,"previousSampleAmount":68.4,"measuredTime":"07:48","source":"模拟体脂秤"},{"id":"9f991fbd-44b5-5ea0-9143-1be3f465e013","kind":"training","name":"高脚杯深蹲","date":"2026-11-20","amount":20,"sets":3,"reps":10,"rpe":7,"duration":17,"burn":82,"source":"模拟训练日志"},{"id":"fb16827e-3d13-5c8b-b1b9-dc3547d9e3e2","kind":"training","name":"哑铃卧推","date":"2026-11-20","amount":14,"sets":3,"reps":10,"rpe":7,"duration":14,"burn":63,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"ff5ce1df-b2d1-5636-ad30-3fd19c77a76a","kind":"training","name":"高位下拉","date":"2026-11-20","amount":35,"sets":3,"reps":10,"rpe":7.5,"duration":10,"burn":43,"source":"模拟训练日志"},{"id":"07a0fcca-81df-5c32-b2c0-95974a8a3ded","kind":"food","name":"牛肉粉配卤蛋","date":"2026-11-20","meal":"早餐","amount":603,"protein":29,"carbs":79,"fat":19,"source":"模拟饮食日志"},{"id":"f2448345-471d-52c4-a020-4684323ffdf4","kind":"food","name":"鱼香肉丝、青菜和米饭","date":"2026-11-20","meal":"午餐","amount":793,"protein":35,"carbs":98,"fat":29,"source":"模拟饮食日志"},{"id":"faed9182-568a-57bf-be8a-49b5a421f655","kind":"food","name":"番茄鸡蛋面配牛肉","date":"2026-11-20","meal":"晚餐","amount":772,"protein":37,"carbs":102,"fat":24,"source":"模拟饮食日志"},{"id":"4f6797f1-78d4-5ec5-a1b2-f50fe12574aa","kind":"food","name":"香蕉和牛奶","date":"2026-11-20","meal":"加餐","amount":301,"protein":12,"carbs":43,"fat":9,"source":"模拟饮食日志"},{"id":"19bed9b3-4f4b-53f6-9c51-e35bf879b449","kind":"health","name":"步数","date":"2026-11-19","measure":"步数","amount":7226,"source":"模拟手环"},{"id":"ec173d67-8bb8-589f-9a8f-0e5b2021b41f","kind":"health","name":"睡眠时长","date":"2026-11-19","measure":"睡眠时长","amount":7.2,"source":"模拟手环"},{"id":"dde19124-0286-5cd5-88c2-d97e5dac13d8","kind":"health","name":"静息心率","date":"2026-11-19","measure":"静息心率","amount":60,"source":"模拟手环"},{"id":"776d96ff-50d0-56ad-88f9-83f696a030e9","kind":"health","name":"心率变异性","date":"2026-11-19","measure":"心率变异性","amount":50,"source":"模拟手环"},{"id":"fae747ab-12dd-55df-9597-1d035dabb551","kind":"health","name":"晨间体重","date":"2026-11-19","measure":"体重","amount":75.0,"previousSampleAmount":68.5,"measuredTime":"07:37","source":"模拟体脂秤"},{"id":"d16f38f5-6f40-5d3b-8746-3e7a38c1fd57","kind":"food","name":"小米粥、肉包和豆浆","date":"2026-11-19","meal":"早餐","amount":563,"protein":24,"carbs":83,"fat":15,"source":"模拟饮食日志"},{"id":"d1f906d8-11a5-5b45-b00b-0fe3056723c5","kind":"food","name":"菌菇牛肉面配卤蛋","date":"2026-11-19","meal":"午餐","amount":691,"protein":35,"carbs":86,"fat":23,"source":"模拟饮食日志"},{"id":"9f0548f7-4cf3-52d6-91cc-6622f5f47256","kind":"food","name":"香煎鲈鱼、米饭和时蔬","date":"2026-11-19","meal":"晚餐","amount":649,"protein":37,"carbs":78,"fat":21,"source":"模拟饮食日志"},{"id":"ec858f95-e062-5e85-80b0-8ea24049f220","kind":"food","name":"香蕉和牛奶","date":"2026-11-19","meal":"加餐","amount":280,"protein":11,"carbs":41,"fat":8,"source":"模拟饮食日志"},{"id":"3a6e0f33-5319-5381-a758-6be364f3871e","kind":"training","name":"杠铃深蹲","date":"2026-11-18","amount":45,"sets":4,"reps":8,"rpe":7,"duration":18,"burn":78,"source":"模拟训练日志"},{"id":"1a69df8e-4d9c-5e46-bc0a-7c562cafbaa0","kind":"training","name":"罗马尼亚硬拉","date":"2026-11-18","amount":37.5,"sets":3,"reps":10,"rpe":7.5,"duration":15,"burn":68,"source":"模拟训练日志"},{"id":"f311b6af-d741-5418-862f-2754b0f49d16","kind":"training","name":"卷腹","date":"2026-11-18","amount":0,"sets":3,"reps":15,"rpe":6.5,"duration":9,"burn":42,"source":"模拟训练日志","notes":"自重动作。"},{"id":"993191eb-c3ea-5b5b-89e2-1490ab9e7f9f","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-18","meal":"早餐","amount":548,"protein":27,"carbs":65,"fat":20,"source":"模拟饮食日志"},{"id":"0a3980a9-6fac-551d-8e45-a6ff32c35576","kind":"food","name":"豆腐虾仁、土豆丝和米饭","date":"2026-11-18","meal":"午餐","amount":648,"protein":33,"carbs":84,"fat":20,"source":"模拟饮食日志"},{"id":"7e412ea3-9d2f-5373-aa4c-38f761eb8a77","kind":"food","name":"蘑菇肉酱意面和沙拉","date":"2026-11-18","meal":"晚餐","amount":783,"protein":37,"carbs":98,"fat":27,"source":"模拟饮食日志"},{"id":"9c5702a5-483f-5e9b-a12e-2a25389083ac","kind":"food","name":"黑芝麻糊和牛奶","date":"2026-11-18","meal":"加餐","amount":279,"protein":11,"carbs":34,"fat":11,"source":"模拟饮食日志"},{"id":"862de90e-5aa7-54bd-acda-5862effe258e","kind":"health","name":"步数","date":"2026-11-17","measure":"步数","amount":9502,"source":"模拟手环"},{"id":"0eff1930-256e-57e3-a5c1-30d0beb73bc3","kind":"health","name":"睡眠时长","date":"2026-11-17","measure":"睡眠时长","amount":6.9,"source":"模拟手环"},{"id":"1c0ccbd6-1391-545a-b14c-cc74a584962b","kind":"health","name":"静息心率","date":"2026-11-17","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"a9adf21e-c646-53eb-91d0-94d82c074616","kind":"health","name":"心率变异性","date":"2026-11-17","measure":"心率变异性","amount":56,"source":"模拟手环"},{"id":"c074d831-9d50-5d1b-a605-1fef20dc7e2d","kind":"health","name":"晨间体重","date":"2026-11-17","measure":"体重","amount":74.6,"previousSampleAmount":68.3,"measuredTime":"07:15","source":"模拟体脂秤"},{"id":"b594de6b-73d5-52c5-964a-bfd1a113dcec","kind":"training","name":"快走","date":"2026-11-17","mode":"cardio","duration":38,"distance":3.3,"burn":144,"source":"模拟训练日志","notes":"下班后在附近公园完成。"},{"id":"390b01c5-13f3-5468-9584-25a941829d8f","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-11-17","meal":"早餐","amount":559,"protein":26,"carbs":62,"fat":23,"source":"模拟饮食日志"},{"id":"b39f8fb5-a75c-51f6-855a-38032c71691b","kind":"food","name":"食堂鸡腿饭配青菜","date":"2026-11-17","meal":"午餐","amount":773,"protein":40,"carbs":97,"fat":25,"source":"模拟饮食日志"},{"id":"83b995f7-f893-51f0-8309-01d442430f57","kind":"food","name":"番茄鸡蛋面配牛肉","date":"2026-11-17","meal":"晚餐","amount":710,"protein":34,"carbs":94,"fat":22,"source":"模拟饮食日志"},{"id":"d81f6f9c-0670-573a-b9ce-2815a268c1f3","kind":"food","name":"黑芝麻糊和牛奶","date":"2026-11-17","meal":"加餐","amount":283,"protein":11,"carbs":35,"fat":11,"source":"模拟饮食日志"},{"id":"8c5271b8-e743-521b-9871-8facff15ddb0","kind":"health","name":"步数","date":"2026-11-16","measure":"步数","amount":7166,"source":"模拟手环"},{"id":"ed514171-f5bf-5bcf-8b7d-bc7be6005a2f","kind":"health","name":"睡眠时长","date":"2026-11-16","measure":"睡眠时长","amount":7.3,"source":"模拟手环"},{"id":"c5da7ad1-7b73-5875-b7d3-c154c61247bf","kind":"health","name":"静息心率","date":"2026-11-16","measure":"静息心率","amount":63,"source":"模拟手环"},{"id":"ed5bee33-fed3-5c17-b069-bb70734d8e01","kind":"health","name":"心率变异性","date":"2026-11-16","measure":"心率变异性","amount":52,"source":"模拟手环"},{"id":"037b32c1-b3b8-55be-aaa3-a5d841f0a8ec","kind":"health","name":"晨间体重","date":"2026-11-16","measure":"体重","amount":74.3,"previousSampleAmount":68.2,"measuredTime":"07:47","source":"模拟体脂秤"},{"id":"e528bf2b-963a-5ce4-95bf-1be6297432e6","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-11-16","meal":"早餐","amount":559,"protein":26,"carbs":62,"fat":23,"source":"模拟饮食日志"},{"id":"771a9725-28e8-5fd1-9119-52bf828aecf4","kind":"food","name":"豆腐虾仁、土豆丝和米饭","date":"2026-11-16","meal":"午餐","amount":685,"protein":35,"carbs":89,"fat":21,"source":"模拟饮食日志"},{"id":"25f08387-8240-5fec-b494-1a4db40680da","kind":"food","name":"酸奶和一小把坚果","date":"2026-11-16","meal":"加餐","amount":257,"protein":12,"carbs":23,"fat":13,"source":"模拟饮食日志"},{"id":"d0e7c9f8-3f3a-5b79-9f8e-4a3623267138","kind":"health","name":"步数","date":"2026-11-15","measure":"步数","amount":6790,"source":"模拟手环"},{"id":"6e830a2e-a6fb-56f7-82c7-de13092964fd","kind":"health","name":"睡眠时长","date":"2026-11-15","measure":"睡眠时长","amount":7.7,"source":"模拟手环"},{"id":"0b263742-1dc4-522e-b19d-9d3ba8d5b291","kind":"health","name":"静息心率","date":"2026-11-15","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"fe131cae-dd28-5292-bce3-e9db308801d4","kind":"health","name":"心率变异性","date":"2026-11-15","measure":"心率变异性","amount":55,"source":"模拟手环"},{"id":"c32a860a-14f4-5e2f-a966-ad0f2119c626","kind":"health","name":"晨间体重","date":"2026-11-15","measure":"体重","amount":74.5,"previousSampleAmount":68.3,"measuredTime":"08:36","source":"模拟体脂秤"},{"id":"73594469-bb60-587a-b091-2a04013348a0","kind":"training","name":"杠铃卧推","date":"2026-11-15","amount":42.5,"sets":4,"reps":8,"rpe":8,"duration":19,"burn":89,"source":"模拟训练日志"},{"id":"ea806b5f-f673-5664-92b6-f94b78b0297c","kind":"training","name":"坐姿划船","date":"2026-11-15","amount":40,"sets":3,"reps":10,"rpe":7.5,"duration":13,"burn":59,"source":"模拟训练日志"},{"id":"f52845bf-04b0-5704-aa56-4e57064a359b","kind":"training","name":"侧平举","date":"2026-11-15","amount":5,"sets":3,"reps":12,"rpe":7,"duration":10,"burn":41,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"e6cca3c1-85eb-55bb-a2de-86425afd25f6","kind":"food","name":"燕麦牛奶、香蕉和水煮蛋","date":"2026-11-15","meal":"早餐","amount":550,"protein":24,"carbs":73,"fat":18,"source":"模拟饮食日志"},{"id":"51aa5c51-a9a0-5e59-81d7-c867ee59f2b0","kind":"food","name":"菌菇牛肉面配卤蛋","date":"2026-11-15","meal":"午餐","amount":757,"protein":38,"carbs":95,"fat":25,"source":"模拟饮食日志"},{"id":"f3324454-ffae-5ad6-88ee-a5276dd1321d","kind":"food","name":"蘑菇肉酱意面和沙拉","date":"2026-11-15","meal":"晚餐","amount":717,"protein":34,"carbs":89,"fat":25,"source":"模拟饮食日志"},{"id":"d5a246e8-46f2-5779-8b24-2b8990a3d37e","kind":"food","name":"黑芝麻糊和牛奶","date":"2026-11-15","meal":"加餐","amount":258,"protein":10,"carbs":32,"fat":10,"source":"模拟饮食日志"},{"id":"e206a70d-6b2e-5532-841e-c5dbb010a4f3","kind":"health","name":"步数","date":"2026-11-14","measure":"步数","amount":6748,"source":"模拟手环"},{"id":"922f4873-700c-5544-b0d1-255a56532073","kind":"health","name":"睡眠时长","date":"2026-11-14","measure":"睡眠时长","amount":8.2,"source":"模拟手环"},{"id":"6743a223-1a9e-50f6-990e-f15be04ded35","kind":"health","name":"静息心率","date":"2026-11-14","measure":"静息心率","amount":58,"source":"模拟手环"},{"id":"22ac8cfd-dc22-532b-96a7-8e564cfa4789","kind":"health","name":"心率变异性","date":"2026-11-14","measure":"心率变异性","amount":59,"source":"模拟手环"},{"id":"99143450-c408-51d3-842d-15ae7d1444a8","kind":"health","name":"晨间体重","date":"2026-11-14","measure":"体重","amount":74.8,"previousSampleAmount":68.5,"measuredTime":"08:25","source":"模拟体脂秤"},{"id":"b8573d1f-59a7-5257-a16a-6362f7a3a7da","kind":"health","name":"体脂率","date":"2026-11-14","measure":"体脂率","amount":18.9,"measuredTime":"08:25","source":"模拟体脂秤"},{"id":"6c1df8cc-ee49-577c-8626-31f5b07c745b","kind":"health","name":"瘦体重","date":"2026-11-14","measure":"瘦体重","amount":60.7,"previousSampleAmount":55.6,"measuredTime":"08:25","source":"模拟体脂秤"},{"id":"0273d9d1-903c-53a7-8c9f-76a511eaa1c6","kind":"health","name":"腰围","date":"2026-11-14","measure":"腰围","amount":79.3,"source":"模拟手动测量"},{"id":"bba76008-106b-5a15-b804-411bbab9e2a7","kind":"food","name":"牛肉粉配卤蛋","date":"2026-11-14","meal":"早餐","amount":578,"protein":28,"carbs":76,"fat":18,"source":"模拟饮食日志"},{"id":"a7cd9912-31d6-5dbd-946f-b027dc6aa545","kind":"food","name":"番茄牛腩、米饭和西兰花","date":"2026-11-14","meal":"午餐","amount":735,"protein":40,"carbs":92,"fat":23,"source":"模拟饮食日志"},{"id":"3375d8e4-e4ed-5ad7-b2f2-8299a4ddbbd3","kind":"food","name":"家人聚餐 · 火锅","date":"2026-11-14","meal":"晚餐","amount":910,"source":"模拟饮食日志","notes":"热量为估算，未记录三大营养素。"},{"id":"beac416d-f688-5228-afb8-798261cc0bdf","kind":"health","name":"步数","date":"2026-11-13","measure":"步数","amount":2988,"source":"模拟手环"},{"id":"401feb00-ec6c-58cc-9add-edf33b80fe1d","kind":"health","name":"睡眠时长","date":"2026-11-13","measure":"睡眠时长","amount":7.1,"source":"模拟手环"},{"id":"9779025d-d585-5920-b3b0-5d05c84ead7b","kind":"health","name":"静息心率","date":"2026-11-13","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"a92fb898-979c-5f4f-a6a4-0e019b64b8ee","kind":"health","name":"心率变异性","date":"2026-11-13","measure":"心率变异性","amount":47,"source":"模拟手环"},{"id":"ae7a0c7d-fd4a-56ae-b9a7-fe69dcd51f35","kind":"health","name":"晨间体重","date":"2026-11-13","measure":"体重","amount":75.1,"previousSampleAmount":68.4,"measuredTime":"07:14","source":"模拟体脂秤"},{"id":"05092b00-c038-5800-9374-0f44d41f201b","kind":"training","name":"高脚杯深蹲","date":"2026-11-13","amount":18,"sets":3,"reps":10,"rpe":7,"duration":18,"burn":75,"source":"模拟训练日志"},{"id":"70367937-d636-5743-9429-d5a73b554cfc","kind":"training","name":"哑铃卧推","date":"2026-11-13","amount":14,"sets":3,"reps":10,"rpe":7,"duration":13,"burn":57,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"ba4d64ec-c674-54cb-aa8b-90ef584d4679","kind":"training","name":"高位下拉","date":"2026-11-13","amount":35,"sets":3,"reps":10,"rpe":6.5,"duration":8,"burn":37,"source":"模拟训练日志"},{"id":"6bec781c-c476-5bad-97ac-c964ab283c42","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-13","meal":"早餐","amount":523,"protein":26,"carbs":62,"fat":19,"source":"模拟饮食日志"},{"id":"66633a01-e1a9-5bcc-90cf-fcb79370b78c","kind":"food","name":"食堂鸡腿饭配青菜","date":"2026-11-13","meal":"午餐","amount":773,"protein":40,"carbs":97,"fat":25,"source":"模拟饮食日志"},{"id":"c2fda536-ee33-5da2-b94f-8b8ba7f3bb26","kind":"food","name":"番茄鸡蛋面配牛肉","date":"2026-11-13","meal":"晚餐","amount":747,"protein":36,"carbs":99,"fat":23,"source":"模拟饮食日志"},{"id":"b9a46680-3fac-5e78-9802-1a779911f786","kind":"food","name":"奶酪三明治","date":"2026-11-13","meal":"加餐","amount":279,"protein":14,"carbs":31,"fat":11,"source":"模拟饮食日志"},{"id":"3123f98f-760d-5ebc-8af5-d580f736c24f","kind":"health","name":"步数","date":"2026-11-12","measure":"步数","amount":6538,"source":"模拟手环"},{"id":"cdf0f7d3-abf9-5dc2-9cd4-7ab08d415a8d","kind":"health","name":"睡眠时长","date":"2026-11-12","measure":"睡眠时长","amount":6.8,"source":"模拟手环"},{"id":"0788d8a1-2fbc-5ebd-9a3a-a45c97727e91","kind":"health","name":"静息心率","date":"2026-11-12","measure":"静息心率","amount":63,"source":"模拟手环"},{"id":"c26dca57-646a-54a6-92fd-053cea0815cf","kind":"health","name":"心率变异性","date":"2026-11-12","measure":"心率变异性","amount":50,"source":"模拟手环"},{"id":"0992b435-f3cd-5cf0-927e-6c9aa42839a1","kind":"health","name":"晨间体重","date":"2026-11-12","measure":"体重","amount":74.7,"previousSampleAmount":68.2,"measuredTime":"07:46","source":"模拟体脂秤"},{"id":"22283116-5030-5a39-bd4c-c756bc82884b","kind":"food","name":"牛肉粉配卤蛋","date":"2026-11-12","meal":"早餐","amount":603,"protein":29,"carbs":79,"fat":19,"source":"模拟饮食日志"},{"id":"127cd78b-b08a-5194-8549-b87ea008e580","kind":"food","name":"食堂鸡腿饭配青菜","date":"2026-11-12","meal":"午餐","amount":773,"protein":40,"carbs":97,"fat":25,"source":"模拟饮食日志"},{"id":"f7a611c7-ba0a-5fc9-a50d-a05d96fe0803","kind":"food","name":"清炒虾仁、蒸南瓜和米饭","date":"2026-11-12","meal":"晚餐","amount":688,"protein":38,"carbs":89,"fat":20,"source":"模拟饮食日志"},{"id":"76f051a0-9f45-5d63-9858-4de90fa6225f","kind":"health","name":"步数","date":"2026-11-11","measure":"步数","amount":8518,"source":"模拟手环"},{"id":"a59fbb8b-5a8f-516b-83eb-f4197478442a","kind":"health","name":"睡眠时长","date":"2026-11-11","measure":"睡眠时长","amount":7.5,"source":"模拟手环"},{"id":"9882fbca-0259-54fa-8cf9-d41e2efa7be6","kind":"health","name":"静息心率","date":"2026-11-11","measure":"静息心率","amount":59,"source":"模拟手环"},{"id":"4d62baa7-6c1f-591c-a111-a9bb80d6167b","kind":"health","name":"心率变异性","date":"2026-11-11","measure":"心率变异性","amount":49,"source":"模拟手环"},{"id":"e89f6811-999d-5ed5-9d0e-407c762b994f","kind":"health","name":"晨间体重","date":"2026-11-11","measure":"体重","amount":74.2,"previousSampleAmount":68.1,"measuredTime":"07:35","source":"模拟体脂秤"},{"id":"d809551c-3097-5af8-83bc-f1fce83bff3e","kind":"training","name":"杠铃深蹲","date":"2026-11-11","amount":45,"sets":4,"reps":8,"rpe":6.5,"duration":19,"burn":91,"source":"模拟训练日志"},{"id":"77b51d96-d0fe-5a2c-bd45-410714038743","kind":"training","name":"罗马尼亚硬拉","date":"2026-11-11","amount":35,"sets":3,"reps":10,"rpe":7,"duration":14,"burn":67,"source":"模拟训练日志"},{"id":"32a49c12-d2bd-5d1b-80d5-08a127f09ec7","kind":"training","name":"卷腹","date":"2026-11-11","amount":0,"sets":3,"reps":15,"rpe":8,"duration":8,"burn":38,"source":"模拟训练日志","notes":"自重动作。"},{"id":"d842e16e-a436-5814-861f-40184dcc460e","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-11","meal":"早餐","amount":473,"protein":24,"carbs":56,"fat":17,"source":"模拟饮食日志"},{"id":"943f9e7d-a9da-597b-9305-99ac81f9a295","kind":"food","name":"咖喱鸡肉杂粮饭","date":"2026-11-11","meal":"午餐","amount":823,"protein":40,"carbs":105,"fat":27,"source":"模拟饮食日志"},{"id":"5185efe9-4b88-5ae9-954a-b4e82767c33b","kind":"food","name":"香煎鲈鱼、米饭和时蔬","date":"2026-11-11","meal":"晚餐","amount":719,"protein":41,"carbs":87,"fat":23,"source":"模拟饮食日志"},{"id":"e39ea87b-993f-5c63-8e2c-3de76ce4cde4","kind":"food","name":"全麦面包和酸奶","date":"2026-11-11","meal":"加餐","amount":311,"protein":16,"carbs":46,"fat":7,"source":"模拟饮食日志"},{"id":"0c568b7f-820e-56d8-bdec-c436dbc10e31","kind":"health","name":"步数","date":"2026-11-10","measure":"步数","amount":10597,"source":"模拟手环"},{"id":"46563dff-d9f2-53a6-95bb-8fbd2592dd09","kind":"health","name":"睡眠时长","date":"2026-11-10","measure":"睡眠时长","amount":7.0,"source":"模拟手环"},{"id":"bd778d5b-1728-5257-81a2-53272feb045d","kind":"health","name":"静息心率","date":"2026-11-10","measure":"静息心率","amount":62,"source":"模拟手环"},{"id":"af253273-ee69-5137-9d9a-c0cdad861f3e","kind":"health","name":"心率变异性","date":"2026-11-10","measure":"心率变异性","amount":47,"source":"模拟手环"},{"id":"d45b3e1c-b59c-5537-b27c-84634ced5a85","kind":"training","name":"跑步","date":"2026-11-10","mode":"cardio","duration":29,"distance":4.2,"burn":272,"source":"模拟训练日志","notes":"下班后在附近公园完成。"},{"id":"eee0cd5a-3125-5147-b2ba-75eac9011ed8","kind":"food","name":"鸡蛋手抓饼和无糖豆浆","date":"2026-11-10","meal":"早餐","amount":526,"protein":24,"carbs":58,"fat":22,"source":"模拟饮食日志"},{"id":"47468d8e-3c12-5f63-a03a-643f531833eb","kind":"food","name":"豆腐虾仁、土豆丝和米饭","date":"2026-11-10","meal":"午餐","amount":685,"protein":35,"carbs":89,"fat":21,"source":"模拟饮食日志"},{"id":"cf819186-30ae-591d-b4da-f96eac18102c","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-10","meal":"晚餐","amount":770,"protein":35,"carbs":99,"fat":26,"source":"模拟饮食日志"},{"id":"39450cfe-0906-5419-8059-b332b928632f","kind":"food","name":"香蕉和牛奶","date":"2026-11-10","meal":"加餐","amount":260,"protein":10,"carbs":37,"fat":8,"source":"模拟饮食日志"},{"id":"84d75011-58c2-5ed0-8a43-a6945be423bd","kind":"health","name":"步数","date":"2026-11-09","measure":"步数","amount":6744,"source":"模拟手环"},{"id":"eb789785-bf9d-5621-932e-f8de715d62f4","kind":"health","name":"睡眠时长","date":"2026-11-09","measure":"睡眠时长","amount":7.2,"source":"模拟手环"},{"id":"27824686-5e1b-50e8-b774-ee24b957dfd5","kind":"health","name":"静息心率","date":"2026-11-09","measure":"静息心率","amount":60,"source":"模拟手环"},{"id":"10be0c8b-b59d-5622-ae78-039161418c6e","kind":"health","name":"心率变异性","date":"2026-11-09","measure":"心率变异性","amount":57,"source":"模拟手环"},{"id":"a5413f2b-139e-5993-afb4-6be5e8cb0874","kind":"health","name":"晨间体重","date":"2026-11-09","measure":"体重","amount":74.0,"previousSampleAmount":68.3,"measuredTime":"07:13","source":"模拟体脂秤"},{"id":"6d94a4cf-7bfd-59b0-94d3-32051786777d","kind":"food","name":"红薯、鸡蛋和牛奶","date":"2026-11-09","meal":"早餐","amount":533,"protein":23,"carbs":72,"fat":17,"source":"模拟饮食日志"},{"id":"757faebd-ee97-5a9e-a673-95e5cece1f89","kind":"food","name":"鱼香肉丝、青菜和米饭","date":"2026-11-09","meal":"午餐","amount":685,"protein":30,"carbs":85,"fat":25,"source":"模拟饮食日志"},{"id":"bcc821fd-4cf6-5c3c-82c0-67b41723681f","kind":"food","name":"蘑菇肉酱意面和沙拉","date":"2026-11-09","meal":"晚餐","amount":721,"protein":34,"carbs":90,"fat":25,"source":"模拟饮食日志"},{"id":"6e4570ab-e9bb-5ad5-9e0e-b7e07c5531ef","kind":"health","name":"步数","date":"2026-11-08","measure":"步数","amount":5696,"source":"模拟手环"},{"id":"d4ace108-cf37-5c53-ae3f-cae87e109833","kind":"health","name":"睡眠时长","date":"2026-11-08","measure":"睡眠时长","amount":8.0,"source":"模拟手环"},{"id":"1ea09d44-4fc6-5c4d-a398-f4c8405dab39","kind":"health","name":"静息心率","date":"2026-11-08","measure":"静息心率","amount":61,"source":"模拟手环"},{"id":"ccac0025-612d-5d4f-944a-ec5f1f2066e5","kind":"health","name":"心率变异性","date":"2026-11-08","measure":"心率变异性","amount":55,"source":"模拟手环"},{"id":"c4542a89-38ed-5117-a6af-9c00b2052af4","kind":"health","name":"晨间体重","date":"2026-11-08","measure":"体重","amount":74.4,"previousSampleAmount":68.4,"measuredTime":"08:45","source":"模拟体脂秤"},{"id":"8d0ffebd-c66d-56e1-a552-8c6fd0a74e26","kind":"training","name":"杠铃卧推","date":"2026-11-08","amount":42.5,"sets":4,"reps":8,"rpe":7,"duration":18,"burn":80,"source":"模拟训练日志"},{"id":"63d6feba-731b-579e-85ee-7722679c4ffa","kind":"training","name":"坐姿划船","date":"2026-11-08","amount":40,"sets":3,"reps":10,"rpe":7,"duration":15,"burn":65,"source":"模拟训练日志"},{"id":"3124211d-7925-5bf6-975f-d6d5745b3369","kind":"training","name":"侧平举","date":"2026-11-08","amount":5,"sets":3,"reps":12,"rpe":6.5,"duration":10,"burn":44,"source":"模拟训练日志","notes":"负重按单只哑铃记录。"},{"id":"fa928adf-b312-5336-acb9-68fd59813a06","kind":"food","name":"燕麦牛奶、香蕉和水煮蛋","date":"2026-11-08","meal":"早餐","amount":525,"protein":23,"carbs":70,"fat":17,"source":"模拟饮食日志"},{"id":"0a66a547-92ed-55e1-b92f-0f7166fef479","kind":"food","name":"番茄牛腩、米饭和西兰花","date":"2026-11-08","meal":"午餐","amount":702,"protein":38,"carbs":88,"fat":22,"source":"模拟饮食日志"},{"id":"0c5fc287-e655-5ae8-a1f3-bcff4d809506","kind":"food","name":"牛肉炒饭和海带豆腐汤","date":"2026-11-08","meal":"晚餐","amount":849,"protein":39,"carbs":108,"fat":29,"source":"模拟饮食日志"},{"id":"32d091c6-eed4-5a4b-8b39-fa57b76fa222","kind":"food","name":"全麦面包和酸奶","date":"2026-11-08","meal":"加餐","amount":311,"protein":16,"carbs":46,"fat":7,"source":"模拟饮食日志"},{"id":"b9980f51-15ba-56f8-9821-770a46f6f53b","kind":"health","name":"步数","date":"2026-11-07","measure":"步数","amount":9747,"source":"模拟手环"},{"id":"61d05e13-c34d-5f30-9118-6d32f21f7364","kind":"health","name":"睡眠时长","date":"2026-11-07","measure":"睡眠时长","amount":7.8,"source":"模拟手环"},{"id":"d2a7c298-9a9f-533c-8ca0-0e5f6863c4e3","kind":"health","name":"静息心率","date":"2026-11-07","measure":"静息心率","amount":59,"source":"模拟手环"},{"id":"adde9d91-ed90-535a-942e-258321d5936e","kind":"health","name":"心率变异性","date":"2026-11-07","measure":"心率变异性","amount":57,"source":"模拟手环"},{"id":"8672bf15-b12f-5a90-ab09-d1a8ab24af7f","kind":"health","name":"晨间体重","date":"2026-11-07","measure":"体重","amount":74.8,"previousSampleAmount":68.2,"measuredTime":"08:34","source":"模拟体脂秤"},{"id":"8bc1b3c6-7517-54c4-92b0-67e8300e73fe","kind":"health","name":"体脂率","date":"2026-11-07","measure":"体脂率","amount":18.7,"measuredTime":"08:34","source":"模拟体脂秤"},{"id":"cd82c825-52f3-53ea-ad2f-9829439f4179","kind":"health","name":"瘦体重","date":"2026-11-07","measure":"瘦体重","amount":60.8,"previousSampleAmount":55.4,"measuredTime":"08:34","source":"模拟体脂秤"},{"id":"ba27208f-ecb3-5629-911f-9cc13a331db4","kind":"health","name":"腰围","date":"2026-11-07","measure":"腰围","amount":79.0,"source":"模拟手动测量"},{"id":"eeb7676f-d4a5-55e3-985f-8923b6e8bc43","kind":"food","name":"全麦吐司、煎蛋和酸奶","date":"2026-11-07","meal":"早餐","amount":502,"protein":25,"carbs":60,"fat":18,"source":"模拟饮食日志"},{"id":"24e0521c-c786-53ff-88ab-cab2a12b630d","kind":"food","name":"番茄牛腩、米饭和西兰花","date":"2026-11-07","meal":"午餐","amount":665,"protein":36,"carbs":83,"fat":21,"source":"模拟饮食日志"},{"id":"c75fb7e6-6ab1-5567-b935-b61f3a0ad40c","kind":"food","name":"清炒虾仁、蒸南瓜和米饭","date":"2026-11-07","meal":"晚餐","amount":725,"protein":40,"carbs":94,"fat":21,"source":"模拟饮食日志"},{"id":"87cba135-5f9b-5a5b-a74a-7f1bede74d58","kind":"food","name":"全麦面包和酸奶","date":"2026-11-07","meal":"加餐","amount":283,"protein":14,"carbs":41,"fat":7,"source":"模拟饮食日志"}]}</script>
+<script type="text/plain" id="original-frame"><!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>AutoHealth v1.1 · 原版</title><style>
+:root {
+  color-scheme: light;
+  --paper: #f6f3ec;
+  --surface: #fffdf8;
+  --ink: #253c47;
+  --muted: #52656d;
+  --blue: #174d68;
+  --tint: #e5eff0;
+  --line: #d3dcd9;
+  --display: Georgia, "Songti SC", "STSong", serif;
+  --body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --title: clamp(2rem, 3.8vw, 3.25rem);
+  --heading: clamp(1.4rem, 2.2vw, 1.75rem);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.125rem/1.8 var(--body); }
+a { color: inherit; text-decoration: none; }
+button, input { color: inherit; font: inherit; }
+button, summary { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button { border: 1px solid var(--line); border-radius: 999px; padding: 5px 16px; min-height: 44px; background: var(--surface); }
+button:hover { background: var(--tint); }
+.prototype { margin: 24px 0 38px; }
+.prototype figcaption { margin-bottom: 8px; }
+.phone select { width:100%; min-width:0; min-height:44px; padding:8px; border:1px solid var(--rule); border-radius:8px; font:inherit; background:var(--card); color:var(--text); }
+.phone { --base:#f8fbf8; --card:#fff; --text:#183b3f; --sub:#4b6564; --brand:#185b59; --onbrand:#fff; --wash:#d9ede5; --rule:#cbdcd6; --radius:17px; display:flex; flex-direction:column; width:100%; min-width:0; max-width:388px; margin:auto; height: min(735px,85svh); min-height:450px; position:relative; isolation:isolate; overflow:hidden; background:var(--base); color:var(--text); border:5px solid #2c393c; border-radius:29px; box-shadow:0 10px 25px #233b411c; font: 15px/1.5 var(--body); color-scheme:light; }
+.phone-status { display:flex; justify-content:space-between; padding:8px 17px 3px; font-size:11px; font-weight:700; letter-spacing:.02em; }
+.phone-status svg { width:38px; height:15px; }
+.phone-body { flex:1; min-height:0; overflow:auto; padding:13px 16px 18px; scrollbar-width:none; overscroll-behavior:contain; }
+.phone :is(h3,h4,p) { color:inherit; margin:0; }
+.phone h3 { font:720 28px/1.22 var(--body); margin:3px 0 16px; }
+.phone h4 { font:670 16px/1.45 var(--body); margin:18px 0 8px; }
+.phone small,.phone .muted { color:var(--sub); font-size:12px; }
+.phone button { background:var(--card); color:var(--text); border:1px solid var(--rule); padding:7px 11px; font:600 14px/1.35 var(--body); }
+.phone :focus-visible { outline:2px solid var(--brand); outline-offset:-2px; }
+.phone .primary { width:100%; background:var(--brand); color:var(--onbrand); border-color:transparent; margin-top:12px; }
+.phone button:active { filter:brightness(.9); }
+.phone .ghost { background:transparent; color:var(--brand); border:none; padding-left:0; }
+.phone .block { background:var(--card); border:1px solid var(--rule); padding:12px 14px; border-radius:var(--radius); }
+.phone .feature { background:var(--wash); border:0; }
+.phone .metric { display:block; margin:4px 0; font:650 32px/1.2 var(--body); font-variant-numeric:tabular-nums; }
+.phone .bars { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; align-items:end; margin-top:12px; }
+.phone .bars span { display:grid; align-content:end; text-align:center; font-size:10px; }
+.phone .bars i { display:block; height:var(--h); max-width:23px; width:100%; margin:0 auto 2px; background:var(--brand); border-radius:3px 3px 0 0; opacity:.55; }
+.phone .bars span:last-child i { opacity:1; }
+.phone .actions { display:flex; flex-wrap:wrap; gap:6px; }
+.phone .actions button { flex:1 1 auto; padding-inline:7px; }
+.phone .rows { margin:0; padding:0; list-style:none; }
+.phone .rows li,.phone .pair { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; }
+.phone .rows li+li,.phone .pair+.pair { border-top:1px solid var(--rule); }
+.phone .rows b,.phone .rows small { display:block; }
+.phone .rows time { white-space:nowrap; font-size:12px; color:var(--sub); }
+.phone .tabs { display:flex; border-bottom:1px solid var(--rule); margin-bottom:12px; }
+.phone .tabs button { flex:1; border:0; border-radius:0; background:transparent; color:var(--sub); }
+.phone .tabs [aria-pressed="true"] { color:var(--brand); box-shadow:inset 0 -3px var(--brand); }
+.phone-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); flex:none; align-self:center; width:86%; max-width:420px; margin:4px 0 9px; padding:4px; border:1px solid var(--rule); border-radius:999px; background:var(--card); box-shadow:0 4px 12px #122a3021; }
+.phone-nav button { display:grid; justify-items:center; align-content:center; gap:2px; padding:4px 1px; border:0; background:transparent; border-radius:999px; font-size:11px; min-height:46px; }
+.phone-body::-webkit-scrollbar,.picker-results::-webkit-scrollbar,.picker-calendar::-webkit-scrollbar { display:none; }
+.phone-body.chat-mode { display:flex; flex-direction:column; overflow:hidden; padding-bottom:4px; }
+.chat-title { display:flex; align-items:baseline; justify-content:space-between; gap:5px; padding-bottom:10px; border-bottom:1px solid var(--rule); }
+.phone .chat-title h3 { margin:0; font-size:22px; }
+.chat-stream { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:14px 3px 12px; }
+.chat-welcome { min-height:100%; display:flex; flex-direction:column; justify-content:center; }
+.phone .chat-welcome h4 { font-size:21px; margin:0 0 5px; }
+.chat-welcome p { font-size:13px; color:var(--sub); }
+.chat-prompts { display:grid; justify-items:start; gap:6px; margin-top:15px; }
+.chat-user { width:fit-content; max-width:90%; margin:0 0 14px auto; border-radius:17px 17px 4px 17px; background:var(--wash); padding:9px 12px; }
+.chat-answer { margin:0 0 16px; }
+.chat-answer b { color:var(--brand); font-size:12px; }
+.chat-answer p,.chat-user { white-space:pre-wrap; overflow-wrap:anywhere; }
+.phone .chat-plan { margin-top:8px; color:var(--brand); }
+.chat-compose { display:flex; align-items:flex-end; flex:none; gap:3px; padding:5px; margin:7px 0 0; border:1px solid var(--rule); background:var(--card); border-radius:21px; }
+.phone .chat-compose textarea { border:0; background:transparent; font:inherit; padding:8px; border-radius:15px; min-height:40px; max-height:85px; field-sizing:content; resize:none; flex:1; min-width:0; }
+.phone .chat-compose button { display:grid; place-items:center; flex:none; padding:0; height:40px; width:40px; min-height:40px; border:0; background:var(--brand); color:var(--onbrand); border-radius:50%; }
+.phone .chat-compose button:disabled { opacity:.45; }
+.chat-sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.phone-nav [aria-current="page"] { background:var(--wash); color:var(--brand); }
+.phone-nav svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.phone form label { display:grid; gap:4px; margin:11px 0; font-weight:600; }
+.phone input { min-width:0; width:100%; border:1px solid var(--rule); color:var(--text); background:var(--card); border-radius:8px; padding:10px; font:inherit; }
+.prototype .phone {
+  overflow:clip;
+  background:radial-gradient(ellipse 75% 29% at 83% 1%,#cce9e4 0%,transparent 100%),
+    radial-gradient(ellipse 84% 34% at 8% 11%,#d4ecd4 0%,transparent 100%),
+    radial-gradient(ellipse 65% 30% at 95% 52%,#f4f6e8 0%,transparent 100%),
+    linear-gradient(160deg,#eff6e9 0%,#eaf4ed 45%,#f0f6ef 78%,#e5f1e9 100%);
+}
+.phone.profile-page .block.feature { background:rgba(255,255,255,.92); border:1px solid #e0ebe2; }
+.phone button.profile-identity { display:flex; align-items:center; position:relative; isolation:isolate; gap:12px;
+  width:100%; min-height:80px; margin:0 0 14px; padding:0 14px 10px; border:0; border-radius:18px; background:transparent; text-align:left; }
+.profile-identity::before { content:""; position:absolute; z-index:-1; inset:15px 0 0; border-radius:18px;
+  border:1px solid rgba(255,255,255,.82); background:rgba(255,255,255,.38); }
+.profile-identity .avatar { flex:none; display:grid; place-items:center; align-self:flex-start; width:58px; height:58px;
+  border:3px solid white; border-radius:50%; background:#cde8d6; color:#517b61; }
+.profile-identity .avatar svg { width:34px; height:34px; fill:currentColor; }
+.profile-identity strong { flex:1; font-size:19px; color:#1e3e2c; padding-top:15px; }
+.profile-identity .edit-label { display:flex; align-items:center; padding-top:15px; gap:4px; color:#46654f; font-weight:500; }
+.profile-identity .edit-label svg { width:15px; height:15px; }
+.profile-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.phone .profile-head h3 { margin:0; }
+.phone .profile-head .picker-icon { width:44px; min-height:44px; background:transparent; border:0; }
+.profile-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; margin:8px 0 12px; }
+.profile-facts dt { color:#47514b; font-size:12px; }
+.profile-facts dd { margin:1px 0 0; font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+.phone .profile-form fieldset { min-width:0; margin:0 0 10px; }
+.profile-form legend { font-weight:650; padding:0 4px; }
+.phone .profile-readings,.profile-plan { border-top:1px solid var(--rule); padding-top:12px; margin-top:2px; }
+.phone .goal-choice { display:block; width:100%; margin:7px 0; text-align:left; border-radius:10px; }
+.phone .goal-choice[aria-pressed="true"] { background:var(--wash); }
+.phone .notice { background:var(--wash); color:var(--text); padding:5px 12px; font-size:12px; }
+.phone-body { padding:10px clamp(9px,1vw,15px) 14px; }
+.phone .field-pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.phone .field-pair label { margin:0; }
+.phone .receipt { margin:0; }
+.phone .receipt div { display:flex; justify-content:space-between; gap:6px; padding:7px 0; border-bottom:1px solid var(--rule); }
+.phone .receipt dd { margin:0; text-align:right; font-weight:650; }
+.phone textarea { width:100%; min-height:98px; resize:vertical; border:1px solid var(--rule); border-radius:12px; padding:10px; font:inherit; color:var(--text); background:var(--card); }
+.phone .training-history details { margin:8px 0; padding:9px; background:var(--card); border:1px solid var(--rule); border-radius:var(--radius); }
+.phone .training-history summary { min-height:44px; padding:3px; color:var(--text); }
+.phone .training-history summary small { display:block; }
+.training-history .day-record { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,auto); align-items:center; gap:6px; }
+.day-record::-webkit-details-marker { display:none; }
+.day-record::before { content:""; border-block:4px solid transparent; border-left:6px solid currentColor; }
+details[open] > .day-record::before { transform:rotate(90deg); }
+.day-record b,.day-record small { overflow-wrap:anywhere; line-height:1.4; }
+.day-record small { text-align:right; }
+.phone .notice:not([hidden]) { order:0; }
+.prototype { margin:12px 0 0; }
+.prototype-layout { display:grid; place-items:center; }
+.phone { border:none; outline:3px solid #303331; box-shadow:0 8px 24px #12181218; max-width:385px; width:min(100%, 385px); height:auto; min-height:0; aspect-ratio:9/20; --base:#f8faf8; --text:#111; --sub:#191919; --brand:#111; --onbrand:#111; --wash:#f0f6f0; --rule:#dee5df; }
+.phone .primary,.phone .chat-compose button { background:#deeddf; }
+.phone .phone-nav button[aria-current] { background:#e8f3e9; }
+.phone input::placeholder,.phone textarea::placeholder { color:#222; opacity:1; }
+.phone select,.phone input,.phone textarea { color:#111; }
+.phone-body { padding-inline:clamp(11px,2vw,18px); }
+.phone .vitals,.phone .trend-card { background:white; border:1px solid #e3e9e3; border-radius:20px; padding:13px 14px; margin:0 0 11px; }
+.ring-heading,.plot-axis,.view-switch { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.phone .card-title { display:flex; align-items:center; gap:8px; min-width:0; line-height:1.35; }
+.phone .card-title svg { flex:none; width:26px; height:26px; padding:3px; border-radius:8px; }
+.phone .training-snapshot .ring-heading { flex-wrap:wrap; }
+.phone .training-snapshot .range-switch { margin-left:auto; }
+.ring-heading b { font-size:17px; }
+.phone h3.card-title { margin:0; font:700 17px/1.35 var(--body); white-space:nowrap; }
+.activity-date { margin-left:auto; color:#47514b; font-size:12px; line-height:1.35; text-align:right; text-wrap:balance; }
+.activity-date span { display:inline-block; }
+.ring-wrap { display:grid; grid-template-columns:minmax(0,.9fr) minmax(115px,1fr); align-items:center; gap:10px; }
+.ring-wrap svg { width:100%; fill:#111; }
+.ring-legend { display:grid; gap:6px; padding-block:8px; }
+.ring-legend b,.trend-value { display:block; font-size:24px; line-height:1.16; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.ring-legend b { font-size:16px; line-height:1.35; }
+.metric-label { display:flex; align-items:center; gap:5px; font-size:12px; }
+.metric-label i { width:8px; height:8px; border-radius:50%; }
+.ring-legend small,.plot-axis,.phone .trend-note { font-size:11px; }
+.phone .trend-note { display:block; margin:5px 0; }
+.phone .ring-heading select { width:auto; min-height:33px; padding:3px 6px; font-size:12px; }
+.phone .main-metrics,.phone .metric-index { display:grid; gap:7px; }
+.phone button.metric-entry { width:100%; border-radius:12px; display:flex; justify-content:space-between; align-items:center; text-align:left; padding:10px 12px; }
+.phone .metric-entry > span:first-child { display:grid; grid-template-columns:auto auto; justify-content:start; align-items:baseline; column-gap:12px; }
+.phone .metric-entry small { grid-column:1 / -1; font-size:11px; font-weight:400; }
+.phone .metric-entry > span:last-child { color:#647468; }
+.phone .main-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); border-radius:14px; padding:8px; background:#f0f6f0; }
+.phone button.main-metric { min-width:0; background:transparent; padding:8px; border:0; }
+.phone .main-metric > span:first-child { grid-template-columns:1fr; }
+.phone .main-metrics > small { grid-column:1 / -1; padding:0 8px 4px; }
+.phone .metric-index { margin-top:12px; }
+.phone .main-metric strong { font-size:24px; }
+.phone .nutrition-options { margin:12px 0; border-block:1px solid var(--rule); padding-block:8px; }
+.phone .range-switch { width:fit-content; margin:6px 0; }
+.phone .range-switch button { white-space:nowrap; min-height:36px; padding:4px 10px; }
+.phone .load-bars small { display:block; overflow-wrap:anywhere; }
+.trend-plot { width:100%; display:block; margin:7px 0 0; }
+.trend-value { margin:6px 0 0; }
+.phone .chart-empty { padding:12px 0; font-size:13px; }
+.body-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 8px; margin:12px 0 1px; }
+.body-metrics dt { font-size:13px; }
+.body-metrics dd { margin:2px 0 0; font-variant-numeric:tabular-nums; }
+.body-metrics dd strong,.load-numbers strong { display:block; font-size:23px; line-height:1.2; }
+.picker-groups { display:flex; flex-wrap:wrap; gap:4px; padding:0 0 5px; }
+.phone .picker-groups button { min-height:30px; font-size:12px; padding:3px 8px; }
+.phone .picker-groups button[aria-pressed="true"] { background:var(--wash); border-color:#8ba58b; }
+.load-numbers { display:grid; grid-template-columns:1.3fr 1fr; margin:8px 0; }
+.load-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:2px; align-items:end; text-align:center; }
+.load-bars span,.phone .load-bars small { font-size:10px; }
+.load-bars i { display:block; margin:2px auto; width:55%; background:#649679; border-radius:3px 3px 0 0; }
+.view-switch { background:#eff3ef; border-radius:12px; padding:3px; gap:2px; }
+.view-switch button { flex:1; background:transparent; border:1px solid transparent; border-radius:10px; }
+.view-switch button[aria-pressed="true"] { background:white; border-color:#dce4dc; }
+.phone .history-trigger { display:grid; grid-template-columns:38px minmax(0,1fr) 18px; align-items:center; gap:10px; width:100%; margin:12px 0 6px; padding:10px 12px; border-radius:15px; text-align:left; }
+.history-trigger strong,.picker-results strong,.picker-results small {display:block;}
+.history-trigger strong {font-size:16px; margin-top:2px;}
+.filter-symbol {display:grid; place-items:center; height:38px; border-radius:12px; background:var(--wash);}
+.history-trigger svg,.picker-icon svg {width:20px; height:20px;}
+.edit-overlay { position:absolute; inset:0; z-index:4; display:flex; align-items:flex-end; background:#183b2c40; }
+.edit-overlay[hidden] { display:none; }
+.edit-sheet { position:relative; width:100%; max-height:88%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:14px 17px 22px; border-radius:23px 23px 0 0; background:#fafcf9; box-shadow:0 -6px 25px #2546371a; }
+.edit-sheet::before { content:""; display:block; width:34px; height:4px; border-radius:9px; margin:0 auto 14px; background:#bed2c4; }
+.phone .edit-sheet h3 { padding-right:38px; font-size:22px; }
+.phone .edit-sheet > .picker-icon { position:absolute; right:10px; top:17px; }
+@media (prefers-reduced-motion:no-preference) {
+  .edit-overlay:not([hidden]) .edit-sheet { animation:sheet-rise .22s ease-out; }
+  @keyframes sheet-rise { from { transform:translateY(65%); opacity:.7; } to { transform:translateY(0); opacity:1; } }
+}
+.picker-overlay {position:absolute; z-index:5; inset:0; display:flex; align-items:flex-end; justify-content:center; background:rgba(17,31,23,.2);}
+.picker-overlay[hidden] {display:none;}
+.history-sheet {display:flex; flex-direction:column; width:100%; max-height:86%; padding:16px 14px 18px; background:#fafcf9; border-radius:22px 22px 0 0; box-shadow:0 -5px 22px #20302314; overflow:hidden;}
+.sheet-head,.month-bar,.calendar-foot {display:flex; align-items:center; justify-content:space-between; gap:6px;}
+.phone .sheet-head h3 {font-size:20px; margin:0;}
+.phone .picker-icon {display:grid; place-items:center; width:38px; min-height:38px; padding:4px; background:transparent; border:0;}
+.phone .picker-icon:disabled {opacity:.24;}
+.picker-calendar,.picker-results {min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;}
+.month-bar {margin:8px 0 4px;}
+.month-grid {display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); justify-items:stretch; gap:3px 1px; text-align:center;}
+.month-grid small {padding:3px 0;}
+.phone .month-grid button {position:relative; border:0; min-height:34px; padding:3px 0; background:transparent; border-radius:12px; font-variant-numeric:tabular-nums;}
+.phone .month-grid button[aria-pressed="true"],.phone .picker-results [aria-pressed="true"] {background:#dfeddf;}
+.month-grid button.has-training::after {content:""; position:absolute; width:4px; height:4px; border-radius:50%; bottom:2px; left:calc(50% - 2px); background:#36714c;}
+.month-grid button:disabled {opacity:.28;}
+.calendar-foot {border-top:1px solid var(--rule); padding-top:8px; margin-top:8px;}
+.phone .calendar-foot button {min-height:34px;}
+.phone .history-sheet input {flex:none; margin:8px 0; padding:10px 12px; border-radius:12px; background:white; }
+.phone .picker-results h4 {font-size:12px; margin:9px 4px 3px;}
+.phone .picker-results button {display:flex; align-items:center; justify-content:space-between; gap:5px; width:100%; text-align:left; background:transparent; border:0; border-radius:11px; padding:8px 10px;}
+.picker-results small {font-weight:400;}
+.picker-empty {padding:18px 6px;}
+
+.daily-kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:9px 0; }
+.daily-kpis div { background:#eef5ee; border-radius:13px; padding:12px; font-size:12px; }
+.daily-kpis b { display:block; font-size:19px; }
+.move-record { margin:6px 0; border:1px solid var(--rule); border-radius:12px; padding:8px 10px; background:white; }
+.move-record summary { padding:6px 0; min-height:40px; }
+.move-record summary span { margin-left:8px; font-size:13px; }
+
+
+[hidden]{display:none!important}
+html,body,#interactivePrototype,.prototype-layout{height:100%;width:100%;margin:0;overflow:hidden}
+.prototype-layout{display:block}
+.prototype .phone{width:100%;height:100%;max-width:none;aspect-ratio:auto;outline:none;box-shadow:none;border-radius:0;padding-top:52px;padding-bottom:18px;overflow-wrap:anywhere}
+.phone-status{display:none}
+@media(max-height:820px) and (max-width:520px){.prototype .phone{padding-top:3px;padding-bottom:5px}}
+@media(min-height:821px){.prototype .phone{padding-inline:0}}
+.phone-body{padding-inline:16px}
+</style></head><body><figure class="prototype" id="interactivePrototype">
+<div class="prototype-layout">
+  <div class="phone" data-skin="overview" role="region" aria-label="日常概览">
+    <div class="phone-status" aria-hidden="true"><span>AutoHealth</span><svg viewBox="0 0 38 15" fill="currentColor"><path d="M1 12h3V9H1zm5 0h3V6H6zm5 0h3V3h-3z"/><rect x="19" y="3" width="15" height="9" rx="2" fill="none" stroke="currentColor"/><path d="M21 5h9v5h-9zm14 1h2v3h-2z"/></svg></div>
+    <div class="phone-body"></div>
+    <div class="notice" role="status" hidden></div>
+    <nav class="phone-nav" aria-label="底部导航"></nav>
+  </div>
+</div>
+</figure></script>
+<script type="text/plain" id="original-code">
+(() => {
+  const phone = document.querySelector('#interactivePrototype .phone');
+  const body = phone.querySelector('.phone-body');
+  const nav = phone.querySelector('.phone-nav');
+  const notice = phone.querySelector('.notice');
+  const kinds = {
+    health: {label:'健康', name:'测量名称', amount:'体重（kg）'},
+    training: {label:'训练', name:'动作名称', amount:'负重（kg）'},
+    food: {label:'饮食', name:'餐食名称', amount:'热量（kcal）'}
+  };
+  const pages = {home:'首页', data:'数据', coach:'AI 教练', profile:'我的'};
+  const paths = {
+    home:'M3 10l9-7 9 7v10h-6v-7H9v7H3z',
+    data:'M4 19h16 M6 15V9 M12 15V4 M18 15v-5',
+    coach:'M20 12a8 8 0 0 1-8 8H4l1.1-4A8 8 0 1 1 20 12z M8 11h8 M8 14h5',
+    profile:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0z M4 21v-2a8 6 0 0 1 16 0v2'
+  };
+  const exercises = {
+    '胸与推举':['杠铃卧推','哑铃卧推','上斜哑铃卧推','俯卧撑'],
+    '背与拉力':['坐姿划船','哑铃划船','杠铃划船','高位下拉','引体向上'],
+    '腿与臀':['杠铃深蹲','高脚杯深蹲','罗马尼亚硬拉','腿举','臀推','弓步蹲'],
+    '肩与手臂':['哑铃肩推','侧平举','哑铃弯举','绳索下压'],
+    '核心':['卷腹','死虫','悬垂举腿'],
+    '有氧':['跑步','快走','骑行','椭圆机','游泳']
+  };
+  const measures = {
+    '体重':'kg','体脂率':'%','腰围':'cm','胸围':'cm','臀围':'cm','上臂围':'cm','大腿围':'cm',
+    '瘦体重':'kg','步数':'步','睡眠时长':'小时','静息心率':'次/分','血氧饱和度':'%','心率变异性':'ms'
+  };
+  let trendRange=7, loadRange=7, rawDate='', allHealthRecords=false, healthEditorOrigin='';
+  let evidencePlan=null, evidenceFrom='coach';
+  const meals=['早餐','午餐','晚餐','加餐'];
+  const macros={protein:'蛋白质',carbs:'碳水化合物',fat:'脂肪'};
+  const hasMeasurement=e=>e.kind==='health' && Number.isFinite(e.amount) && e.amount>=0;
+  const weightRecord=e=>hasMeasurement(e) && (e.measure||'体重')==='体重';
+  const cardio=e=>exercises['有氧'].includes(e.name) && (e.duration!=null || e.mode==='cardio');
+  const goals = ['增肌', '维持体重', '体能提升'];
+  let trainingMode='day', trainingDay='', trainingMove='', moveLimit=4, trendMetric='体重';
+  let page = 'home', tab = 'health', stage = '', draft = null;
+  function dateKey(offset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  const sample = JSON.parse(document.getElementById('sampleMonth').textContent);
+  function seed() {
+    const end = Date.parse(sample.endDate);
+    const entries = sample.entries.map(entry => {
+      const offset = (Date.parse(entry.date) - end) / 86400000;
+      const {previousSampleAmount,...record}=entry;
+      return {...record, date:dateKey(offset)};
+    });
+    return {userId:sample.profile.id, heightCm:sample.profile.heightCm, goal:sample.goal, adopted:sample.adopted, entries};
+  }
+  const model = seed();
+  function identify(e) { if(!e.id) e.id=crypto.randomUUID(); }
+  model.entries.forEach(identify);
+  function measurementClock(e) {
+    return e.kind==='health' && typeof e.measuredTime==='string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(e.measuredTime)?e.measuredTime:'';
+  }
+  function newestFirst(a,b) {
+    return b.date.localeCompare(a.date) || measurementClock(b).localeCompare(measurementClock(a));
+  }
+  function measurementStamp(e) {
+    const time=measurementClock(e);
+    return time?e.date+' '+time:e.date;
+  }
+  function measurementLabel(e) {
+    return measurementClock(e)?'测量时间':'测量日期（时刻未记录）';
+  }
+  function measurementSource(e) {
+    return (e.source || '手动记录').replace(/^模拟/, '');
+  }
+  model.entries.sort(newestFirst);
+  model.chat=Array.isArray(model.chat)?model.chat.filter(t=>t && typeof t.question==='string' && typeof t.answer==='string'):[];
+  const paused=new Map();
+  let chatDraft='';
+  function persist(message) {render(message);}
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function valueOf(entry) {
+    if (cardio(entry)) return entry.duration+' 分钟'+(entry.distance!=null?' · '+entry.distance+' km':'');
+    if (entry.kind==='training') return entry.amount+' kg · '+entry.sets+' 组 × '+entry.reps+' 次';
+    if (entry.kind==='health' && !hasMeasurement(entry)) return '测量值未记录';
+    if (entry.kind==='food' && entry.amount==null) return '热量待补';
+    return entry.amount+' '+(entry.kind==='health'?(measures[entry.measure]||'kg'):'kcal');
+  }
+  function cmd(action, label, cls='', arg='') {
+    return `<button type="button" class="${cls}" data-action="${action}" data-arg="${esc(arg)}">${esc(label)}</button>`;
+  }
+  function head(title, note='') {
+    return (note ? '<small>'+esc(note)+'</small>' : '')+'<h3 tabindex="-1">'+esc(title)+'</h3>';
+  }
+  function inRange(entries,days) {
+    const start=dateKey(1-days), end=dateKey();
+    return entries.filter(e=>e.date>=start && e.date<=end);
+  }
+  const weekly = () => inRange(model.entries,7);
+  function rangeButtons(action,days,label) {
+    return '<div class="view-switch range-switch" role="group" aria-label="'+label+'">'+[7,30].map(n=>'<button type="button" data-action="'+action+'" data-arg="'+n+'" aria-pressed="'+(days===n)+'">'+n+' 天</button>').join('')+'</div>';
+  }
+  const numberLabel=n=>Number(n.toFixed(2)).toLocaleString('zh-CN');
+  const trainingVolume=e=>e.amount*e.sets*e.reps;
+  function aggregate(entries,key) {
+    const measured=entries.filter(e=>Number.isFinite(e[key]));
+    return {value:measured.length?measured.reduce((sum,e)=>sum+e[key],0):null,partial:measured.length>0 && measured.length<entries.length};
+  }
+  function totalLabel(total,unit) {
+    return total.value==null?'未记录':numberLabel(total.value)+' '+unit+(total.partial?'（部分）':'');
+  }
+  function linePlot(points,label,unit,color,compact=false) {
+    const valid=points.filter(p=>p.value!=null);
+    if(!valid.length) return '<p class="chart-empty">暂无可绘制的记录</p>';
+    const values=valid.map(p=>p.value), low=Math.min(...values), high=Math.max(...values);
+    const width=compact?132:300, left=compact?5:38;
+    const x=i=>left+i*(width-left-10)/Math.max(1,points.length-1);
+    const y=v=>high===low?34:56-(v-low)/(high-low)*45;
+    let path='',connected=false,dots='';
+    points.forEach((p,i)=>{
+      if(p.value==null) {connected=false;return;}
+      path+=(connected?'L':'M')+x(i)+' '+y(p.value)+' '; connected=true;
+      dots+='<circle cx="'+x(i)+'" cy="'+y(p.value)+'" r="3.5" fill="'+color+'"><title>'+esc(p.date+'，'+numberLabel(p.value)+' '+unit)+'</title></circle>';
+    });
+    const tick=(v,pos)=>'<text x="0" y="'+(pos+3)+'" font-size="9" fill="#111">'+esc(numberLabel(v))+'</text>';
+    const ticks=high===low?tick(high,34):tick(high,11)+tick(low,56);
+    return '<svg class="trend-plot" viewBox="0 0 '+width+' 66" role="img" aria-label="'+esc(label+'，'+valid.map(p=>p.date+' '+p.value+' '+unit).join('，'))+'"><path d="M'+left+' 11H'+(width-10)+' M'+left+' 34H'+(width-10)+' M'+left+' 56H'+(width-10)+'" stroke="#e8ebe9" fill="none"/>'+(compact?'':ticks)+'<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+dots+'</svg><div class="plot-axis"><span>'+esc(points[0].date.slice(5))+'</span><span>'+esc(unit)+'</span><span>'+esc(points.at(-1).date.slice(5))+'</span></div>';
+  }
+  const cardSymbols = {
+    activity: {path:'M13 3 5 14h6l-1 7 9-12h-7z', ink:'#387954', wash:'#EDF5EF'},
+    pulse: {path:'M2.5 12h4l3-7 4.5 14 3-7h4.5', ink:'#39748C', wash:'#EAF3F6'},
+    training: {path:'M6 7v10 M3 9.5v5 M6 12h12 M18 7v10 M21 9.5v5', ink:'#9A6336', wash:'#FAF1E7'},
+    trend: {path:'M3 19h18 M4 15l5-6 4 3 7-8 M15 4h5v5', ink:'#387954', wash:'#EDF5EF'},
+    food: {path:'M4 10h16c-.4 4-3 7-7 7h-2c-4 0-6.6-3-7-7z M8 19h8 M9 7l1-3 M14 7l1-3', ink:'#9A6336', wash:'#FAF1E7'},
+    goal: {path:'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 12l8-8 M16 4h4v4', ink:'#39748C', wash:'#EAF3F6'}
+  };
+  function cardTitle(label, kind, heading=false) {
+    const tag = heading ? 'h3' : 'b';
+    const {path, ink, wash} = cardSymbols[kind];
+    return `<${tag} class="card-title"${heading ? ' tabindex="-1"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="background:${wash}"><path d="${path}"/></svg><span>${esc(label)}</span></${tag}>`;
+  }
+  function bodySnapshot() {
+    const today=dateKey();
+    const rows=['静息心率','睡眠时长','体重','体脂率'].map(metric=>{
+      const e=model.entries.find(e=>hasMeasurement(e) && e.date===today && (e.measure||'体重')===metric);
+      return e?'<div><dt>'+metric+'</dt><dd><strong>'+numberLabel(e.amount)+' <small>'+measures[metric]+'</small></strong></dd></div>':'';
+    }).join('');
+    return rows?'<section class="trend-card"><div class="ring-heading">'+cardTitle('今日身体指标','pulse')+'</div><dl class="body-metrics">'+rows+'</dl></section>':'';
+  }
+  function healthOverview(entries) {
+    const latest=new Map();
+    for(const row of entries) {
+      const metric=row.measure||'体重';
+      if(hasMeasurement(row) && !latest.has(metric)) latest.set(metric,row);
+    }
+    const weight=latest.get('体重'), fat=latest.get('体脂率');
+    const sharedTime=weight && fat && measurementClock(weight) && measurementStamp(weight)===measurementStamp(fat);
+    function metricButton(metric,primary=false) {
+      const e=latest.get(metric);
+      const reading=e?esc(valueOf(e)):'暂无测量';
+      const time=e && !(primary && sharedTime)?'<small>'+measurementLabel(e)+' '+esc(measurementStamp(e))+'</small>':'';
+      return '<button type="button" class="metric-entry'+(primary?' main-metric':'')+'" data-action="health-metric" data-arg="'+esc(metric)+'"><span><b>'+esc(metric)+'</b><strong>'+reading+'</strong>'+time+'</span><span aria-hidden="true">›</span></button>';
+    }
+    const primary=['体重','体脂率'];
+    const order=['瘦体重','腰围','胸围','臀围','上臂围','大腿围','步数','睡眠时长','静息心率','心率变异性','血氧饱和度'];
+    const extra=[...latest.keys()].filter(m=>!primary.includes(m) && !order.includes(m));
+    const others=[...order.filter(m=>latest.has(m)),...extra];
+    return '<div class="main-metrics">'+primary.map(m=>metricButton(m,true)).join('')+
+      (sharedTime?'<small>测量时间 '+esc(measurementStamp(weight))+'</small>':'')+'</div>'+
+      (others.length?'<div class="metric-index">'+others.map(m=>metricButton(m)).join('')+'</div>':'');
+  }
+  function trendRecords(entries) {
+    return inRange(entries,trendRange).filter(e=>hasMeasurement(e) && (e.measure||'体重')===trendMetric);
+  }
+  function healthTrend(entries) {
+    const rows=trendRecords(entries);
+    const points=Array.from({length:trendRange},(_,i)=>{
+      const date=dateKey(i+1-trendRange);
+      return {date,value:rows.find(e=>e.date===date)?.amount};
+    });
+    const latest=entries.find(e=>hasMeasurement(e) && (e.measure||'体重')===trendMetric);
+    const latestReading=latest?'<section class="trend-card"><strong class="metric">'+esc(valueOf(latest))+'</strong><p>'+measurementLabel(latest)+' '+esc(measurementStamp(latest))+'</p><small>来源 '+esc(measurementSource(latest))+'</small></section>':'';
+    return cmd('back','‹ 返回健康指标','ghost')+head(trendMetric)+latestReading+'<section class="trend-card"><div class="ring-heading">'+cardTitle(trendMetric+'趋势','trend')+'</div>'+
+      rangeButtons('trend-range',trendRange,trendMetric+'趋势时间范围')+
+      '<small class="trend-note">已记录 '+new Set(rows.map(e=>e.date)).size+' 天</small>'+
+      linePlot(points,trendMetric,measures[trendMetric],'#44865e')+cmd('trend-records','查看原始记录（'+rows.length+' 条）','ghost')+'</section>'+
+      cmd('all-health-records','全部测量历史','ghost')+cmd('edit','记录'+trendMetric,'primary','health');
+  }
+  function rawHealth(entries) {
+    const rows=allHealthRecords?entries.filter(e=>(e.measure||'体重')===trendMetric):trendRecords(entries);
+    const dates=[...new Set(rows.map(e=>e.date))];
+    const visible=rawDate?rows.filter(e=>e.date===rawDate):rows;
+    const multipleOnChart=rawDate && rawDate>=dateKey(1-trendRange) && rawDate<=dateKey() && visible.filter(hasMeasurement).length>1;
+    return cmd('back','‹ 返回'+trendMetric,'ghost')+head(trendMetric+'原始记录',allHealthRecords?'全部测量历史':'近 '+trendRange+' 天')+
+      '<label>记录日期<select data-filter="rawDate"><option value="">全部日期</option>'+options(dates,rawDate)+'</select></label>'+
+      (multipleOnChart?'<small class="trend-note">图中显示当天最后一次测量</small>':'')+
+      (rows.length?historyList(visible):'<p class="block">此范围内暂无测量记录。</p>');
+  }
+  function trainingSnapshot() {
+    const logs=inRange(model.entries,loadRange).filter(e=>e.kind==='training');
+    const lifts=logs.filter(e=>!cardio(e));
+    const volume=lifts.reduce((sum,e)=>sum+trainingVolume(e),0);
+    const buckets=[], byWeek=loadRange===30;
+    let offset=1-loadRange;
+    while(offset<=0) {
+      const start=dateKey(offset);
+      const weekday=(new Date(start+'T12:00:00').getDay()+6)%7;
+      const endOffset=byWeek?Math.min(0,offset+6-weekday):offset;
+      const end=dateKey(endOffset);
+      const group=logs.filter(e=>e.date>=start && e.date<=end), rows=group.filter(e=>!cardio(e));
+      const trainingDays=new Set(group.map(e=>e.date)).size;
+      buckets.push({start,end,trainingDays,value:rows.length?rows.reduce((sum,e)=>sum+trainingVolume(e),0):null});
+      offset=endOffset+1;
+    }
+    const peak=Math.max(1,...buckets.map(d=>d.value||0));
+    const bars=buckets.map(d=>{
+      const range=byWeek?d.start.slice(5)+'～'+d.end.slice(5):d.start.slice(8)+'日';
+      const rangeLabel=byWeek?d.start.slice(5)+'<br>至 '+d.end.slice(5):range;
+      const label=d.value==null?'无力量记录':numberLabel(d.value)+' kg';
+      return '<div aria-label="'+range+' '+label+'" title="'+range+' '+label+'"><span>'+(d.value==null?'—':numberLabel(d.value))+'</span><i style="height:'+Math.max(1,Math.round(32*(d.value||0)/peak))+'px"></i><small>'+rangeLabel+'</small>'+(byWeek?'<small>训练 '+d.trainingDays+' 天</small>':'')+'</div>';
+    }).join('');
+    return '<section class="trend-card training-snapshot"><div class="ring-heading">'+cardTitle('训练概览','training')+rangeButtons('load-range',loadRange,'训练概览时间范围')+'</div><div class="load-numbers"><div><small>累计外部负重</small><strong>'+ (lifts.length?numberLabel(volume)+' <small>kg</small>':'—')+'</strong></div><div><small>训练天数</small><strong>'+new Set(logs.map(e=>e.date)).size+' <small>天</small></strong></div></div><div class="load-bars" style="grid-template-columns:repeat('+buckets.length+',minmax(0,1fr))" role="group" aria-label="累计外部负重，单位千克">'+bars+'</div></section>';
+  }
+  function home() {
+    const today=dateKey();
+    const workouts=model.entries.filter(e=>e.kind==='training' && e.date===today);
+    const steps=model.entries.find(e=>hasMeasurement(e) && e.measure==='步数' && e.date===today)?.amount;
+    const metrics=[
+      {label:'步数',value:steps,unit:'步',goal:6000,color:'#319b65'},
+      {label:'训练时长',...aggregate(workouts,'duration'),unit:'分钟',goal:30,color:'#328dc0'},
+      {label:'训练消耗',...aggregate(workouts,'burn'),unit:'kcal',goal:300,color:'#ee8548'}
+    ];
+    const rings=metrics.map((m,i)=>{
+      const radius=83-i*19;
+      const pct=Math.min(100,(m.value||0)/m.goal*100);
+      const arc='cx="100" cy="100" r="'+radius+'" fill="none" stroke-width="14"';
+      return '<circle '+arc+' stroke="#eaf0eb"/>'+(pct?'<circle '+arc+' pathLength="100" stroke="'+m.color+'" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="'+pct+' 100"/>':'');
+    }).join('');
+    const legend=metrics.map(m=>{
+      const current=m.value==null?'未记录':numberLabel(m.value)+' '+m.unit;
+      const check=m.value!=null && m.value>=m.goal?'<span role="img" aria-label="已达标">✓</span>':'';
+      return '<div><span class="metric-label"><i style="background:'+m.color+'"></i>'+m.label+'</span>'+
+        '<b>'+current+' <small>/ 目标 '+numberLabel(m.goal)+' '+m.unit+'</small> '+check+'</b>'+
+        (m.partial?'<small>部分记录</small>':'')+'</div>';
+    }).join('');
+    const day = new Date(today+'T12:00:00');
+    const dateLabel = day.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
+    const weekday = day.toLocaleDateString('zh-CN',{weekday:'long'});
+    const date = `<time class="activity-date" datetime="${today}"><span>${dateLabel}</span> <span>${weekday}</span></time>`;
+    return '<div class="vitals"><div class="ring-heading">'+cardTitle('今日活动','activity',true)+date+'</div><div class="ring-wrap"><svg viewBox="0 0 200 200" role="img" aria-label="今日活动目标进度">'+rings+'<text x="100" y="98" text-anchor="middle" font-size="24" font-weight="700">'+metrics.filter(m=>m.value>=m.goal).length+'/3</text><text x="100" y="117" text-anchor="middle" font-size="12">已达标</text></svg><div class="ring-legend">'+legend+'</div></div></div>'+
+      bodySnapshot()+trainingSnapshot();
+  }
+  function pickerIcon(kind) {
+    const paths={
+      settings:'M10 3h4l.5 2.2 1.8 1 2.1-.7 2 3.4-1.6 1.6v2.3l1.6 1.6-2 3.4-2.1-.7-1.8 1L14 21h-4l-.5-2.2-1.8-1-2.1.7-2-3.4 1.6-1.6v-2.3L3.6 9.6l2-3.4 2.1.7 1.8-1z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+      calendar:'M4 6h16v14H4z M4 10h16 M8 4v4 M16 4v4',
+      moves:'M7 8v8 M4 10v4 M17 8v8 M20 10v4 M7 12h10',
+      down:'m7 10 5 5 5-5', prev:'m14 6-6 6 6 6', next:'m10 6 6 6-6 6',
+      close:'m6 6 12 12 M18 6 6 18'
+    };
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[kind]+'"/></svg>';
+  }
+  function filterTrigger(type,label,value,key) {
+    return '<button type="button" class="history-trigger" data-action="open-picker" data-arg="'+type+'" data-current="'+esc(key)+'" aria-haspopup="dialog" aria-expanded="false"><span class="filter-symbol">'+pickerIcon(type==='day'?'calendar':'moves')+'</span><span><small>'+label+'</small><strong>'+esc(value)+'</strong></span>'+pickerIcon('down')+'</button>';
+  }
+  function pickerDate(d) {
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  const editOverlay=document.createElement('div');
+  editOverlay.className='edit-overlay';
+  editOverlay.hidden=true;
+  editOverlay.innerHTML='<section class="edit-sheet" role="dialog" aria-modal="true"></section>';
+  phone.append(editOverlay);
+  const sheet=editOverlay.firstElementChild;
+  let returnAction=null, returnScroll=0;
+  const historyOverlay=document.createElement('div');
+  historyOverlay.className='picker-overlay';
+  historyOverlay.hidden=true;
+  phone.append(historyOverlay);
+  let monthCursor, pickerType, pickerValue, pickerForDraft, pickerGroup;
+  function activeTrigger() {
+    return (editOverlay.hidden?body:sheet).querySelector('.history-trigger[data-arg="'+pickerType+'"]');
+  }
+  function iconButton(action,icon,label,disabled=false) {
+    return '<button type="button" class="picker-icon" data-action="'+action+'" aria-label="'+label+'"'+(disabled?' disabled':'')+'>'+pickerIcon(icon)+'</button>';
+  }
+  function calendarMarkup(selected) {
+    const month=pickerDate(monthCursor).slice(0,7), todaysDate=dateKey();
+    const days=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate();
+    const recorded=new Set(model.entries.filter(e=>e.kind==='training').map(e=>e.date));
+    const cells=Array.from({length:(monthCursor.getDay()+6)%7},()=>'<span></span>');
+    for(let i=1;i<=days;i++){
+      const date=month+'-'+String(i).padStart(2,'0');
+      const marked=recorded.has(date);
+      cells.push('<button type="button" data-action="choose-day" data-arg="'+date+'" aria-label="'+date+(marked?'，有训练':'')+'" aria-pressed="'+(date===selected)+'" class="'+(marked?'has-training':'')+'"'+(date>todaysDate?' disabled':'')+'>'+i+'</button>');
+    }
+    return '<div class="month-bar">'+iconButton('prev-month','prev','上个月')+'<b aria-live="polite">'+monthCursor.getFullYear()+' 年 '+(monthCursor.getMonth()+1)+' 月</b>'+iconButton('next-month','next','下个月',month>=todaysDate.slice(0,7))+'</div><div class="month-grid">'+['一','二','三','四','五','六','日'].map(x=>'<small>'+x+'</small>').join('')+cells.join('')+'</div><div class="calendar-foot"><small>● 有训练记录</small>'+cmd('choose-day','今天','',todaysDate)+'</div>';
+  }
+  function exerciseResults(query,selected) {
+    const groups=new Map(), stats=new Map();
+    for(const e of model.entries) {
+      if(e.kind!=='training') continue;
+      const current=stats.get(e.name)||{date:e.date,count:0};
+      current.count++; stats.set(e.name,current);
+    }
+    const candidates=pickerForDraft?Object.values(exercises).flat():stats.keys();
+    for(const name of candidates) {
+      const info=stats.get(name);
+      const group=Object.keys(exercises).find(g=>exercises[g].includes(name))||'其他动作';
+      if(pickerGroup && pickerGroup!==group) continue;
+      if(!(name+' '+group).toLowerCase().includes(query.trim().toLowerCase())) continue;
+      if(!groups.has(group)) groups.set(group,[]);
+      groups.get(group).push('<button type="button" data-action="choose-move" data-arg="'+esc(name)+'" aria-pressed="'+(name===selected)+'"><span><strong>'+esc(name)+'</strong>'+(info?'<small>最近 '+esc(info.date)+'　'+info.count+' 条</small>':'')+'</span>'+(name===selected?'<span aria-hidden="true">✓</span>':'')+'</button>');
+    }
+    return groups.size?[...groups].map(([group,items])=>'<h4>'+esc(group)+'</h4>'+items.join('')).join(''):'<p class="picker-empty">没有匹配的训练动作</p>';
+  }
+  function openHistoryPicker(trigger) {
+    const type=trigger.dataset.arg, value=trigger.dataset.current;
+    pickerType=type; pickerValue=value; pickerGroup='';
+    pickerForDraft=Boolean(trigger.form);
+    if(pickerForDraft) captureForm(trigger.form);
+    const groupNames=Object.keys(exercises).filter(g=>pickerForDraft || model.entries.some(e=>e.kind==='training' && exercises[g].includes(e.name)));
+    const chips='<div class="picker-groups" role="group" aria-label="按部位筛选">'+['',...groupNames].map(g=>'<button type="button" data-action="filter-group" data-arg="'+esc(g)+'" aria-pressed="'+(g==='')+'">'+esc(g||'全部')+'</button>').join('')+'</div>';
+    monthCursor=type==='day'?new Date(value.slice(0,7)+'-01T12:00:00'):null;
+    const content=type==='day'?'<div class="picker-calendar">'+calendarMarkup(value)+'</div>':'<input type="search" aria-label="搜索训练动作" placeholder="搜索动作或部位">'+chips+'<div class="picker-results">'+exerciseResults('',value)+'</div>';
+    historyOverlay.innerHTML='<div class="history-sheet" role="dialog" aria-modal="true" aria-label="'+(type==='day'?'选择训练日期':'选择训练动作')+'"><div class="sheet-head"><h3>'+(type==='day'?'训练日历':'选择动作')+'</h3>'+iconButton('close-picker','close','关闭选择器')+'</div>'+content+'</div>';
+    trigger.setAttribute('aria-expanded','true');
+    historyOverlay.hidden=false;
+    body.inert=true; nav.inert=true; editOverlay.inert=true;
+    const first=historyOverlay.querySelector('input,button[aria-pressed="true"]')||historyOverlay.querySelector('button');
+    first.focus({preventScroll:true});
+  }
+  function closeHistoryPicker() {
+    historyOverlay.hidden=true; historyOverlay.replaceChildren();
+    editOverlay.inert=false; body.inert=nav.inert=!editOverlay.hidden;
+    const trigger=activeTrigger();
+    if(trigger) { trigger.setAttribute('aria-expanded','false'); trigger.focus({preventScroll:true}); }
+  }
+  historyOverlay.addEventListener('click',event=>{
+    if(event.target===historyOverlay) closeHistoryPicker();
+    const button=event.target.closest('button');
+    if(!button) return;
+    event.stopPropagation();
+    const {action,arg}=button.dataset;
+    if(action==='close-picker') return closeHistoryPicker();
+    if(action==='prev-month'||action==='next-month'){
+      monthCursor.setMonth(monthCursor.getMonth()+(action==='prev-month'?-1:1));
+      historyOverlay.querySelector('.picker-calendar').innerHTML=calendarMarkup(pickerValue);
+      (historyOverlay.querySelector('[data-action="'+action+'"]:not(:disabled)')||historyOverlay.querySelector('[data-action=prev-month]')).focus({preventScroll:true});
+      return;
+    }
+    if(action==='filter-group') {
+      pickerGroup=arg;
+      historyOverlay.querySelectorAll('[data-action=filter-group]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+      const results=historyOverlay.querySelector('.picker-results');
+      results.innerHTML=exerciseResults(historyOverlay.querySelector('input').value,pickerValue);
+      results.scrollTop=0; return;
+    }
+    if(action==='choose-day') {
+      if(pickerForDraft) draft.date=arg;
+      else trainingDay=arg;
+    }
+    if(action==='choose-move') {
+      if(pickerForDraft) draft.name=arg;
+      else { trainingMove=arg; moveLimit=4; }
+    }
+    render('',false); closeHistoryPicker();
+  });
+  historyOverlay.addEventListener('input',event=>{
+    if(event.target.type==='search') historyOverlay.querySelector('.picker-results').innerHTML=exerciseResults(event.target.value,pickerValue);
+  });
+  historyOverlay.addEventListener('keydown',event=>{
+    if(event.key==='Escape') {event.preventDefault(); event.stopPropagation(); closeHistoryPicker();return;}
+    if(event.key!=='Tab') return;
+    const targets=historyOverlay.querySelectorAll('button:not(:disabled),input');
+    const first=targets[0],last=targets[targets.length-1];
+    if(event.shiftKey && document.activeElement===first) {event.preventDefault();last.focus();}
+    if(!event.shiftKey && document.activeElement===last) {event.preventDefault();first.focus();}
+  });
+  function trainingPanel(entries) {
+    const latestDay=entries[0]?.date||dateKey();
+    const day=trainingDay||latestDay;
+    const modes='<div class="view-switch" role="group" aria-label="训练历史维度">'+[['day','按日期'],['move','按动作']].map(([id,label])=>'<button data-action="view-mode" data-arg="'+id+'" aria-pressed="'+(trainingMode===id)+'">'+label+'</button>').join('')+'</div>';
+    const newEntry=cmd('edit','记录训练','primary','training');
+    if(trainingMode==='day') {
+      const group=entries.filter(e=>e.date===day);
+      const lifts=group.filter(e=>!cardio(e));
+      return modes+filterTrigger('day','训练日期',new Date(day+'T12:00:00').toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'}),day)+'<div class="daily-kpis"><div>训练时长<b>'+totalLabel(aggregate(group,'duration'),'分钟')+'</b></div><div>记录消耗<b>'+totalLabel(aggregate(group,'burn'),'kcal')+'</b></div></div>'+
+        '<div class="block"><div class="pair">当日记录<b>'+group.length+' 条</b></div><div class="pair">累计外部负重<b>'+(lifts.length?numberLabel(lifts.reduce((n,e)=>n+trainingVolume(e),0))+' kg':'—')+'</b></div></div>'+newEntry+'<h4>当日训练</h4>'+(group.length?historyList(group,true,true):'<p class="block">这一天还没有训练记录。</p>');
+    }
+    const names=[...new Set(entries.map(e=>e.name))];
+    if(!names.length) return modes+'<p class="block">保存第一条训练后即可比较动作表现。</p>'+newEntry;
+    const name=names.includes(trainingMove)?trainingMove:names[0];
+    const records=entries.filter(e=>e.name===name), aerobic=cardio(records[0]);
+    const recent=records.slice(0,8).reverse();
+    const chart=recent.map(e=>({date:e.date,value:aerobic?e.duration:trainingVolume(e)}));
+    const best=Math.max(...records.map(e=>aerobic?e.duration:e.amount));
+    return modes+filterTrigger('move','训练动作',name,name)+'<div class="daily-kpis"><div>'+(aerobic?'最长时长':'最高负重')+'<b>'+numberLabel(best)+(aerobic?' 分钟':' kg')+'</b></div><div>累计记录<b>'+records.length+' 条</b></div></div>'+
+      '<section class="trend-card">'+cardTitle(aerobic?'单次时长':'单次累计外部负重','trend')+'<small class="trend-note">最近 '+recent.length+' 条</small>'+linePlot(chart,name,aerobic?'分钟':'kg','#44865e')+'</section>'+newEntry+'<h4>动作记录</h4>'+
+      records.slice(0,moveLimit).map(e=>'<details class="move-record"><summary><b>'+esc(e.date)+'</b><span>'+numberLabel(aerobic?e.duration:trainingVolume(e))+(aerobic?' 分钟':' kg 外部负重')+'</span></summary>'+detail(e)+cmd('revise','修改记录','ghost',e.id)+'</details>').join('')+
+      (records.length>moveLimit?cmd('more-moves','查看更多记录','ghost'):'');
+  }
+  function data() {
+    const entries=model.entries.filter(e=>e.kind===tab);
+    if(stage==='trend-records') return rawHealth(entries);
+    if(stage==='metric') return healthTrend(entries);
+    const tabs='<div class="tabs" role="group" aria-label="数据分类">'+Object.entries(kinds).map(([k,v])=>`<button data-action="tab" data-arg="${k}" aria-pressed="${k===tab}">${v.label}</button>`).join('')+'</div>';
+    let summary='';
+    if(tab==='health') {
+      return head('数据')+tabs+healthOverview(entries)+cmd('edit','记录健康','primary','health');
+    } else if(tab==='training') {
+      return head('数据')+tabs+trainingPanel(entries);
+    } else {
+      const today=entries.filter(e=>e.date===dateKey());
+      const pending=today.filter(e=>e.amount==null).length;
+      const kcal=aggregate(today,'amount').value;
+      const note=!today.length?'今日暂无饮食记录':pending?pending+' 条饮食待补热量':'';
+      summary=cardTitle('今日已记录热量','food')+'<strong class="metric">'+(kcal==null?'—':numberLabel(kcal)+' kcal')+'</strong>'+
+        (note?'<small>'+note+'</small>':'')+Object.entries(macros).map(([key,label])=>{
+        return '<div class="pair">'+label+'<b>'+totalLabel(aggregate(today,key),'g')+'</b></div>';
+      }).join('');
+    }
+    return head('数据')+tabs+'<div class="block feature">'+summary+'</div>'+cmd('edit','记录'+kinds[tab].label,'primary',tab)+'<h4>'+kinds[tab].label+'历史</h4>'+historyList(entries);
+  }
+  const prompts = ['这周练了什么？','最近体重是多少？','给我一个记录计划'];
+  const legacyPlan={title:'训练后补录',kind:'training',task:'训练后记下动作、负重和次数，周末回顾。'};
+  function buildPlan() {
+    const month=inRange(model.entries,30);
+    let title,kind,task,rows,fact;
+    if(model.goal==='维持体重') {
+      title='体重周回顾'; kind='health';
+      rows=month.filter(weightRecord);
+      task='查看体脂秤的体重测量，周末回顾同一周的读数。';
+      fact='体重有记录 '+new Set(rows.map(e=>e.date)).size+' 天';
+    } else if(model.goal==='体能提升') {
+      title='有氧时长回顾'; kind='training';
+      rows=month.filter(e=>e.kind==='training' && cardio(e));
+      task='下次有氧运动后记下项目和时长，周末回顾有记录的运动日。';
+      fact='有氧训练 '+rows.length+' 条'+(rows.length?'，已记录时长 '+totalLabel(aggregate(rows,'duration'),'分钟'):'');
+    } else {
+      title='训练后补录'; kind='training';
+      rows=month.filter(e=>e.kind==='training' && !cardio(e));
+      task='下次力量训练后记下动作、负重、组数和次数，周末回顾训练容量。';
+      fact='力量训练 '+rows.length+' 条，分布在 '+new Set(rows.map(e=>e.date)).size+' 天';
+    }
+    const recent=rows[0];
+    const basis='近 30 天（'+dateKey(-29)+' 至 '+dateKey()+'），'+fact+'。'+
+      (recent?'最近一次在 '+measurementStamp(recent)+'，'+recent.name+' '+valueOf(recent)+'。':'');
+    return {title,kind,task,basis,goal:model.goal,sourceIds:rows.map(e=>e.id),exercise:kind==='training'?recent?.name:''};
+  }
+  function turnPlan(turn) { return turn?.plan||legacyPlan; }
+  function adoptedPlan() { return model.adopted ? model.adoptedPlan||legacyPlan : null; }
+  function planRecords() {
+    const ids=new Set(evidencePlan.sourceIds);
+    return cmd('close-evidence','‹ 返回'+pages[evidenceFrom],'ghost')+head('计划依据',evidencePlan.title)+
+      '<p class="block">'+esc(evidencePlan.basis)+'</p><h4>对应原始记录</h4>'+(
+      ids.size?historyList(model.entries.filter(e=>ids.has(e.id)),false):'<p>生成计划时，此范围内有 0 条相关记录。</p>');
+  }
+  function startPlanAction(plan) {
+    switchPage('data');
+    if(draft) { render('请先保存或返回当前草稿，再打开计划'); return; }
+    if(plan.kind==='health') {
+      tab='health'; trendMetric='体重'; trendRange=7; stage='metric'; render(); return;
+    }
+    tab='training'; trainingMode='day'; trainingDay=dateKey();
+    draft={kind:'training',date:trainingDay,name:plan.exercise||'',notes:''};
+    stage='edit'; render();
+  }
+  function chatReply(question) {
+    const latest = model.chat.at(-1);
+    const food = /吃|餐|饮食|热量/.test(question);
+    const health = /体重|称重/.test(question);
+    const plan = /目标|计划|安排/.test(question);
+    const named = model.entries.find(e=>e.kind==='training' && question.includes(e.name));
+    let topic='';
+    if (plan) topic='plan';
+    else if (food) topic='food';
+    else if (health) topic='health';
+    else if (named || /训练|练|周报|回顾|运动|重量|组数/.test(question)) topic='training';
+    if (!topic && /具体|详细|上次|最近|记录|哪些|明细|多少|展开|然后|再说/.test(question)) topic=latest?.topic;
+    if(topic==='plan') {
+      const proposal=buildPlan();
+      return {topic,plan:proposal,answer:'目标「'+model.goal+'」 · '+proposal.title+'\n'+proposal.basis+'\n'+proposal.task};
+    }
+    if(topic==='food') {
+      const meals=model.entries.filter(e=>e.kind==='food' && e.date===dateKey());
+      return {topic,answer:meals.length?'今天记了 '+meals.length+' 条饮食，已记录热量：'+totalLabel(aggregate(meals,'amount'),'kcal')+'。\n'+meals.map(e=>e.name+'　'+valueOf(e)).join('\n'):'今天还没有饮食记录。可以在「数据 → 饮食」里补一条。'};
+    }
+    if(topic==='health') {
+      const recent=model.entries.filter(weightRecord).slice(0,2);
+      return {topic,answer:recent.length?'最近一次是 '+measurementStamp(recent[0])+' 的「'+recent[0].name+'」，记录为 '+valueOf(recent[0])+'。'+(recent[1]?'\n前一次是 '+measurementStamp(recent[1])+'，记录为 '+valueOf(recent[1])+'。':''):'还没有体重测量。可在「数据 → 健康 → 体重」查看测量历史。'};
+    }
+    if(topic==='training') {
+      const exercise=named?.name || (/上次|这个动作|它的/.test(question) ? latest?.exercise : '');
+      const records=exercise?model.entries.filter(e=>e.kind==='training' && e.name===exercise):weekly().filter(e=>e.kind==='training');
+      const intro=exercise?'「'+exercise+'」最近的记录':('近七天有 '+records.length+' 条训练记录');
+      return {topic,exercise,answer:records.length?intro+'。\n'+records.slice(0,3).map(e=>e.date.slice(5)+'　'+e.name+'\n'+valueOf(e)).join('\n\n'):'近七天还没有训练记录。保存一条训练后再来问我。'};
+    }
+    return {topic:'other',answer:'想看看最近的训练、体重、饮食，还是记录计划？'};
+  }
+  function coach() {
+    const history=model.chat.map((turn,i)=>{
+      let planControl='';
+      if(turn.topic==='plan') {
+        const proposal=turnPlan(turn);
+        if(proposal.sourceIds) planControl+=cmd('plan-evidence','查看依据记录','chat-plan',i);
+        if(!model.chat.slice(i+1).some(t=>t.topic==='plan')) {
+          const same=adoptedPlan() && (model.planTurn===i || (model.planTurn==null && !turn.plan));
+          const label=same?'撤销已采纳的计划':model.adopted?'用此计划替换当前计划':'采纳'+proposal.title+'计划';
+          planControl+=cmd('adopt',label,'chat-plan',i);
+          if(same) planControl+=cmd('start-plan',proposal.kind==='health'?'查看体重测量':'记录训练','chat-plan');
+        }
+      }
+      return '<div class="chat-user"><span class="chat-sr">你：</span>'+esc(turn.question)+'</div><div class="chat-answer"><b>AI 教练</b><p>'+esc(turn.answer)+'</p>'+planControl+'</div>';
+    }).join('');
+    const welcome='<div class="chat-welcome"><h4>今天想聊什么？</h4><div class="chat-prompts">'+prompts.map(q=>cmd('ask',q,'',q)).join('')+'</div></div>';
+    return '<header class="chat-title"><h3 tabindex="-1">AI 教练</h3></header><div class="chat-stream" role="log" aria-label="对话记录" tabindex="0">'+(history||welcome)+'</div>'+
+      '<form class="chat-compose"><textarea name="question" rows="1" maxlength="1000" aria-label="发给 AI 教练的消息" placeholder="给 AI 教练发消息…">'+esc(chatDraft)+'</textarea><button type="submit" aria-label="发送消息"'+(chatDraft.trim()?'':' disabled')+'><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></form>';
+  }
+  function sendQuestion(text) {
+    const question=text.trim();
+    if(!question) return;
+    model.chat.push({question,...chatReply(question)});
+    chatDraft='';
+    persist('');
+    body.querySelector('.chat-compose textarea').focus({preventScroll:true});
+  }
+  function switchPage(next) {
+    if(next===page && !stage) return;
+    if(page==='profile' && stage==='body-profile') profileDraft=Object.fromEntries(new FormData(sheet.querySelector('.profile-form')));
+    if(draft && stage==='edit') captureForm(sheet.querySelector('form'));
+    if(stage && next!==page) paused.set(page,{draft,stage});
+    const saved=paused.get(next);
+    paused.delete(next);
+    draft=saved?.draft ?? null; stage=saved?.stage ?? ''; page=next;
+  }
+  const profileChoices = {
+    gender:['女','男','其他','不便透露'],
+    workActivity:['以久坐为主','以站立为主','经常走动','长时间步行','体力劳动为主','多种活动交替','不适用']
+  };
+  let profileDraft=null;
+  function ageInYears(birthday) {
+    const today=dateKey();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday>today) return '';
+    const age=Number(today.slice(0,4))-Number(birthday.slice(0,4))-(today.slice(5)<birthday.slice(5)?1:0);
+    return age+' 岁';
+  }
+  function bodyProfileForm(values) {
+    const input=(label,key,type,attrs='')=>
+      `<label>${label}<input type="${type}" name="${key}" value="${esc(values[key]??'')}" ${attrs}></label>`;
+    const select=(label,key)=>`<label>${label}<select name="${key}"><option value="">未填写</option>${options(profileChoices[key],values[key])}</select></label>`;
+    return head('编辑身体档案')+
+      '<form class="profile-form"><fieldset class="block"><legend>基本资料</legend>'+
+      input('身高（cm）','height','number','min="0.1" step="0.1"')+
+      input(values.birthday?'出生日期':'出生日期（选填，样例年龄 '+sample.profile.age+' 岁）','birthday','date',`min="0001-01-01" max="${dateKey()}"`)+select('性别','gender')+
+      select('工作时主要怎样活动？','workActivity')+
+      '</fieldset><button class="primary" type="submit">保存档案</button></form>';
+  }
+  function profileFacts(pairs) {
+    return '<dl class="profile-facts">'+pairs.map(([label,value])=>
+      `<div><dt>${label}</dt><dd>${esc(value||'未填写')}</dd></div>`).join('')+'</dl>';
+  }
+  function profile() {
+    if (stage==='goals') return cmd('back','‹ 返回','ghost')+head('选择目标')+goals.map(g=>`<button class="goal-choice" data-action="goal" data-arg="${g}" aria-pressed="${g===model.goal}">${g}${g===model.goal?'　✓':''}</button>`).join('');
+    if (stage==='settings') return cmd('back','‹ 返回我的','ghost')+head('设置')+
+      '<div class="block"><div class="pair">数据保存<small>当前浏览器</small></div><div class="pair">重量单位<small>千克</small></div><div class="pair">设备连接<small>未连接</small></div></div>';
+    const height=Number.isFinite(model.heightCm) && model.heightCm>0 ? model.heightCm : null;
+    const info={workActivity:sample.profile.workActivity,...model.bodyProfile};
+
+    const basic=profileFacts([['身高',height===null?'':height+' cm'],['年龄',ageInYears(info.birthday)||sample.profile.age+' 岁'],
+      ['性别',info.gender],['工作日活动方式',info.workActivity]]);
+    const readings=['体重','体脂率'].map(metric=>{
+      const e=model.entries.find(e=>hasMeasurement(e) && (e.measure||'体重')===metric);
+      return '<div><dt>最近'+metric+'</dt><dd><strong>'+(e?numberLabel(e.amount)+' <small>'+esc(measures[metric])+'</small>':'—')+'</strong></dd></div>';
+    }).join('');
+    const plan=adoptedPlan();
+    const planBody=model.adopted && plan ? '<b>'+esc(plan.title)+'</b><p>'+esc(plan.task)+'</p>'+
+      (plan.sourceIds?cmd('plan-evidence','查看依据记录','ghost','adopted'):'')+
+      cmd('start-plan',plan.kind==='health'?'查看体重测量':'记录训练','primary')+cmd('remove-plan','撤销采纳','ghost') : '<p>暂未采纳计划</p>';
+    return '<header class="profile-head">'+head('我的')+iconButton('settings','settings','设置')+'</header>'+
+      `<button type="button" class="profile-identity" data-action="body-profile" aria-label="${esc(sample.profile.name)}，编辑档案"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.4 0-8 2.1-8 4.5V21h16v-2.5c0-2.4-3.6-4.5-8-4.5z"/></svg></span><strong>${esc(sample.profile.name)}</strong><span class="edit-label"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m5 15 10-10 4 4L9 19l-5 1z M13 7l4 4"/></svg>编辑档案</span></button>`+
+      '<section class="trend-card"><div class="ring-heading">'+cardTitle('身体档案','pulse')+'</div>'+
+      basic+'<dl class="body-metrics profile-readings">'+readings+'</dl></section>'+
+      '<section class="block feature"><div class="ring-heading">'+cardTitle('目标计划','goal')+cmd('goals','修改目标','ghost')+'</div>'+
+      '<div class="pair">当前目标<b>'+esc(model.goal)+'</b></div><div class="profile-plan">'+planBody+
+      cmd('discuss','和教练聊计划',model.adopted?'ghost':'primary',prompts[2])+'</div></section>';
+  }
+  function field(label,key,type,attrs='',required=true) {
+    return `<label>${label}<input ${required?'required':''} name="${key}" type="${type}" value="${esc(draft[key]??'')}" ${attrs}></label>`;
+  }
+  function options(items,selected) {
+    return items.map(v=>`<option value="${esc(v)}"${v===selected?' selected':''}>${esc(v)}</option>`).join('');
+  }
+  function picker(label,key,items) {
+    return '<label>'+label+'<select name="'+key+'" required>'+options(items,draft[key])+'</select></label>';
+  }
+  function detail(e,showDate=true) {
+    const pairs=e.kind==='health'?[[measurementLabel(e),measurementStamp(e)]]:showDate?[['日期',e.date]]:[];
+    if(e.kind==='training') {
+      pairs.push(['动作',e.name],['记录消耗',e.burn==null?'未记录':e.burn+' kcal']);
+      if(cardio(e)) {
+        pairs.push(['时长',e.duration+' 分钟']);
+        if(e.distance!=null) pairs.push(['距离',e.distance+' km']);
+      } else {
+        pairs.push(['时长',e.duration==null?'未记录':e.duration+' 分钟'],['负重',e.amount+' kg'],['组数',e.sets+' 组'],['每组次数',e.reps+' 次'],['累计外部负重',Number((e.amount*e.sets*e.reps).toFixed(2))+' kg']);
+        if(e.rpe!=null) pairs.push(['主观用力程度',e.rpe+' / 10']);
+      }
+    } else if(e.kind==='food') {
+      pairs.push(['餐次',e.meal||'未记录'],['餐食',e.name],['热量',valueOf(e)]);
+      for(const [key,label] of Object.entries(macros)) {
+        if(e[key]!=null) pairs.push([label,e[key]+' g']);
+      }
+    } else {
+      pairs.push(['指标',e.measure||e.name],['测量值',valueOf(e)],['来源',measurementSource(e)]);
+    }
+    if(e.notes) pairs.push(['备注',e.notes]);
+    return '<dl class="receipt">'+pairs.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
+  }
+  function historyList(entries,editable=true,byDay=false) {
+    if(!entries.length) return '<p class="block">暂无记录，可以在上方添加第一条。</p>';
+    return '<div class="training-history">'+entries.map(e=>{
+      const date=e.kind==='health'?measurementLabel(e)+' '+measurementStamp(e):e.date;
+      const summary=byDay
+        ? '<summary class="day-record"><b>'+esc(e.name)+'</b><small>'+esc(valueOf(e))+'</small></summary>'
+        : '<summary><b>'+esc(e.name)+'</b><small>'+esc(date)+'　'+esc(valueOf(e))+'</small></summary>';
+      return '<details>'+summary+detail(e,!byDay)+(editable?cmd('revise','修改记录','ghost',e.id):'')+'</details>';
+    }).join('')+'</div>';
+  }
+  function recordFields() {
+    if(draft.kind==='training') {
+      const burn=field('本动作消耗（kcal，可选）','burn','number','min="0" step="any"',false);
+      const time=field('本动作时长（分钟，可选）','duration','number','min="0.1" step="any"',false);
+      const name=filterTrigger('move','动作名称',draft.name||'请选择动作',draft.name);
+      if(!draft.name || !Object.values(exercises).flat().includes(draft.name)) return name;
+      if(exercises['有氧'].includes(draft.name)) return name+field('时长（分钟）','duration','number','min="0.1" step="any"')+field('距离（km，可选）','distance','number','min="0" step="any"',false)+burn;
+      return name+field('负重（kg，自重动作可填 0）','amount','number','min="0" step="any"')+'<div class="field-pair">'+field('组数','sets','number','min="1" step="1"')+field('每组次数','reps','number','min="1" step="1"')+'</div>'+field('主观用力程度（RPE，1–10，可选）','rpe','number','min="1" max="10" step="0.5"',false)+time+burn;
+    }
+    if(draft.kind==='health') {
+      const unit=measures[draft.measure];
+      const range=unit==='%'?' max="100"':draft.measure==='睡眠时长'?' max="24"':'';
+      return picker('测量指标','measure',Object.keys(measures))+field('测量值（'+unit+'）','amount','number','min="0" step="'+(draft.measure==='步数'?'1':'any')+'"'+range);
+    }
+    const expanded=draft.nutritionOpen || ['amount',...Object.keys(macros)].some(k=>draft[k]!=null && draft[k]!=='');
+    return field('餐食名称','name','text','maxlength="80"')+'<label>餐次（可选）<select name="meal"><option value="">未选择</option>'+options(meals,draft.meal)+'</select></label>'+
+      '<details class="nutrition-options"'+(expanded?' open':'')+'><summary>补充营养信息（可选）</summary>'+
+      field('热量（kcal）','amount','number','min="0" step="any"',false)+
+      Object.entries(macros).map(([key,label])=>field(label+'（g）',key,'number','min="0" step="any"',false)).join('')+'</details>';
+  }
+  function editor() {
+    const back=stage==='confirm'?cmd('back','‹ 返回修改','ghost'):'';
+    if(stage==='confirm') return back+head('核对'+kinds[draft.kind].label+'记录')+'<div class="block feature">'+detail(draft)+'</div>'+cmd('save','确认保存','primary');
+    const title=draft.kind==='training'?'填写训练卡':'记录'+kinds[draft.kind].label;
+    const dateControl=draft.kind==='training'?filterTrigger('day','记录日期',draft.date,draft.date):field('记录日期','date','date','max="'+dateKey()+'"');
+    const timeControl=draft.kind==='health'?field('测量时刻（可选）','measuredTime','time','step="60"',false):'';
+    return back+head(title)+'<form>'+recordFields()+dateControl+timeControl+
+      field('备注（可选）','notes','text','maxlength="240"',false)+'<button type="submit" class="primary">预览记录</button></form>';
+  }
+  function captureForm(form) {
+    Object.assign(draft,Object.fromEntries(new FormData(form)));
+    if(draft.kind==='food') draft.nutritionOpen=form.querySelector('.nutrition-options').open;
+  }
+  function prepareRecord(form) {
+    if(!form.reportValidity()) return false;
+    captureForm(form);
+    const plain={kind:draft.kind,name:(draft.name||'').trim(),date:draft.date,notes:draft.notes.trim(),id:draft.id};
+    function number(key) { return form.elements.namedItem(key)?.valueAsNumber; }
+    function optional(key) { if(Number.isFinite(number(key))) plain[key]=number(key); }
+    if(draft.kind==='training') {
+      if(!Object.values(exercises).flat().includes(plain.name)) {
+        openHistoryPicker(form.querySelector('[data-arg="move"]')); return false;
+      }
+      optional('burn'); optional('duration');
+      if(exercises['有氧'].includes(plain.name)) {
+        Object.assign(plain,{mode:'cardio',duration:number('duration')}); optional('distance');
+      } else {
+        Object.assign(plain,{amount:number('amount'),sets:number('sets'),reps:number('reps')}); optional('rpe');
+      }
+    } else if(draft.kind==='food') {
+      if(!plain.name) { form.elements.namedItem('name').setCustomValidity('请输入餐食名称'); form.reportValidity(); return false; }
+      if(draft.meal) plain.meal=draft.meal;
+      optional('amount');
+      Object.keys(macros).forEach(optional);
+    } else {
+      if(measurementClock(draft)) plain.measuredTime=draft.measuredTime;
+      Object.assign(plain,{name:draft.measure,amount:number('amount'),measure:draft.measure,source:draft.source||'手动记录'});
+    }
+    draft=plain; return true;
+  }
+  function render(message='',focus=true) {
+    phone.classList.toggle('profile-page',page==='profile');
+    const views={home,data,coach,profile};
+    const wasOpen=!editOverlay.hidden;
+    const editing=!evidencePlan && (draft || stage==='body-profile');
+    if (editing) {
+      if (!wasOpen) {
+        if (!body.contains(returnAction) || !returnAction) {
+          body.innerHTML=views[page]();
+          returnScroll=0;
+        } else returnScroll=body.scrollTop;
+      }
+      const form=draft ? editor() : bodyProfileForm(profileDraft||{workActivity:sample.profile.workActivity,...model.bodyProfile,height:model.heightCm});
+      sheet.innerHTML=iconButton('close-editor','close','关闭面板')+form;
+      sheet.setAttribute('aria-label',sheet.querySelector('h3').textContent);
+      sheet.scrollTop=0;
+    } else {
+      body.innerHTML=evidencePlan ? planRecords() : views[page]();
+    }
+    editOverlay.hidden=!editing;
+    body.inert=nav.inert=Boolean(editing);
+    const chatting=page==='coach' && !stage;
+    body.classList.toggle('chat-mode',chatting);
+    if(chatting) {
+      const stream=body.querySelector('.chat-stream');
+      stream.scrollTop=stream.scrollHeight;
+    }
+    nav.innerHTML=Object.entries(pages).map(([key,label])=>`<button type="button" data-action="page" data-arg="${key}" ${key===page?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>${label}</button>`).join('');
+    notice.textContent=message;
+    notice.hidden=!notice.textContent;
+    if(!editing) body.scrollTop=wasOpen?returnScroll:0;
+    let focusTarget=(editing?sheet:body).querySelector('h3');
+    if(wasOpen && !editing && returnAction) {
+      focusTarget=Array.from(body.querySelectorAll('[data-action]')).find(b=>
+        b.dataset.action===returnAction.dataset.action && b.dataset.arg===returnAction.dataset.arg) || focusTarget;
+      returnAction=null;
+    }
+    if(focus) focusTarget?.focus({preventScroll:true});
+  }
+  editOverlay.addEventListener('click', event=>{
+    if(event.target===editOverlay) sheet.querySelector('[data-action="close-editor"]').click();
+  });
+  editOverlay.addEventListener('keydown', event=>{
+    if(event.key==='Escape') { event.preventDefault(); sheet.querySelector('[data-action="close-editor"]').click(); return; }
+    if(event.key!=='Tab') return;
+    const controls=Array.from(sheet.querySelectorAll('button:not(:disabled),input,select,textarea,summary')).filter(el=>el.getClientRects().length);
+    const first=controls[0],last=controls.at(-1);
+    if(event.shiftKey && (document.activeElement===first || document.activeElement.matches('h3'))) {event.preventDefault(); last.focus();}
+    else if(!event.shiftKey && document.activeElement===last) {event.preventDefault(); first.focus();}
+  });
+  phone.addEventListener('click',event=>{
+    const button=event.target.closest('button[data-action]');
+    if(!button) return;
+    const {action,arg}=button.dataset;
+    if (['body-profile','edit','revise'].includes(action)) returnAction=button;
+    switch(action) {
+      case 'close-editor':
+        stage=draft?.kind==='health'?healthEditorOrigin:'';
+        draft=null; profileDraft=null; break;
+      case 'page': if(arg===page && !evidencePlan) return; if(evidencePlan) { evidencePlan=null; page=evidenceFrom; } switchPage(arg); break;
+      case 'discuss': switchPage('coach'); sendQuestion(arg); return;
+      case 'ask': sendQuestion(arg); return;
+      case 'open-picker': openHistoryPicker(button); return;
+      case 'trend-range':
+      case 'load-range': {
+        const position=body.scrollTop;
+        if(action==='trend-range') trendRange=Number(arg);
+        else loadRange=Number(arg);
+        render('',false);
+        body.scrollTop=position;
+        body.querySelector('[data-action="'+action+'"][aria-pressed=true]').focus({preventScroll:true}); return;
+      }
+      case 'health-metric': trendMetric=arg; stage='metric'; break;
+      case 'all-health-records':
+      case 'trend-records': allHealthRecords=action==='all-health-records'; stage='trend-records'; rawDate=''; break;
+      case 'view-mode': trainingMode=arg; moveLimit=4; break;
+      case 'more-moves': moveLimit+=4; break;
+      case 'tab': tab=arg; break;
+      case 'edit':
+        healthEditorOrigin=stage;
+        draft={kind:arg,name:'',date:arg==='training' && trainingMode==='day'
+          ? trainingDay||model.entries.find(e=>e.kind==='training')?.date||dateKey() : dateKey(),measure:arg==='health' && stage==='metric'?trendMetric:'体重',meal:''};
+        stage='edit'; break;
+      case 'revise': {
+        const entry=model.entries.find(e=>e.id===arg);
+        if(!entry) return;
+        healthEditorOrigin=stage;
+        draft={...entry,measure:entry.measure||'体重',meal:entry.meal||''};
+        stage='edit'; break;
+      }
+      case 'back':
+        if(stage==='body-profile') profileDraft=null;
+        if(stage==='confirm') stage='edit';
+        else if(stage==='trend-records') stage='metric';
+        else { stage=draft?.kind==='health'?healthEditorOrigin:''; draft=null; }
+        break;
+      case 'save':
+        if(stage!=='confirm'||!draft) return;
+        identify(draft);
+        const index=model.entries.findIndex(e=>e.id===draft.id);
+        if(index<0) model.entries.unshift(draft);
+        else model.entries[index]=draft;
+        model.entries.sort(newestFirst);
+        if(draft.kind==='training') { trainingDay=draft.date; trainingMove=draft.name; moveLimit=4; }
+        tab=draft.kind; stage='';
+        if(tab==='health' && healthEditorOrigin) { trendMetric=draft.measure; stage='metric'; }
+        draft=null; page='data'; paused.delete('data');
+        persist('已保存到'+kinds[tab].label+'历史'); return;
+      case 'plan-evidence':
+        evidenceFrom=page;
+        evidencePlan=arg==='adopted'?adoptedPlan():turnPlan(model.chat[Number(arg)]);
+        page='data'; break;
+      case 'close-evidence': evidencePlan=null; page=evidenceFrom; break;
+      case 'adopt': {
+        const i=Number(arg), turn=model.chat[i];
+        if(!turn || turn.topic!=='plan') return;
+        const same=model.adopted && (model.planTurn===i || (model.planTurn==null && !turn.plan));
+        model.adopted=!same; model.adoptedPlan=same?null:turnPlan(turn); model.planTurn=same?null:i;
+        persist(same?'已撤销采纳':'已加入我的计划'); return;
+      }
+      case 'remove-plan':
+        model.adopted=false; model.adoptedPlan=null; model.planTurn=null; persist('已撤销采纳'); return;
+      case 'start-plan': if(adoptedPlan()) startPlanAction(adoptedPlan()); return;
+      case 'body-profile': profileDraft=null; stage=action; break;
+      case 'settings': case 'goals': stage=action; break;
+      case 'goal': model.goal=arg; stage=''; persist('目标已更新'); return;
+      default: return;
+    }
+    render();
+  });
+  phone.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(event.target.matches('.profile-form')) {
+      const {height,...info}=Object.fromEntries(new FormData(event.target));
+      model.heightCm=height==='' ? null : Number(height);
+      model.bodyProfile=info;
+      profileDraft=null;
+      stage=''; persist('身体档案已保存'); return;
+    }
+    if(event.target.matches('.chat-compose')) {
+      sendQuestion(event.target.elements.question.value);
+      return;
+    }
+    if(stage!=='edit') return;
+    if(!prepareRecord(event.target)) return;
+    stage='confirm'; render();
+  });
+  phone.addEventListener('change',event=>{
+    const field=event.target;
+    if(field.dataset.filter) {
+      switch(field.dataset.filter) {
+        case 'rawDate': rawDate=field.value; break;
+      }
+      render('',false);
+      body.querySelector('[data-filter="'+field.dataset.filter+'"]').focus({preventScroll:true});
+      return;
+    }
+    if(stage!=='edit' || !field.matches('select[name=measure]')) return;
+    captureForm(field.form);
+    if(field.name==='measure') draft.amount='';
+    render('',false);
+    sheet.querySelector('select[name="'+field.name+'"]').focus({preventScroll:true});
+  });
+  phone.addEventListener('keydown',event=>{
+    if(event.target.matches('.chat-compose textarea') && event.key==='Enter' && !event.shiftKey && !event.isComposing && event.keyCode!==229) {
+      event.preventDefault();
+      event.target.form.requestSubmit();
+    }
+  });
+  phone.addEventListener('input',event=>{
+    if(event.target.matches('.chat-compose textarea')) {
+      chatDraft=event.target.value;
+      event.target.form.querySelector('button').disabled=!chatDraft.trim();
+      return;
+    }
+    event.target.setCustomValidity('');
+  });
+
+  // The comparison toolbar changes only the visible route. Never replace an open editor.
+  window.showComparison = route => {
+    if (!editOverlay.hidden || !historyOverlay.hidden) return false;
+    const destinations={home:'home',coach:'coach',profile:'profile'};
+    page=destinations[route]||'data';
+    tab=route==='training'||route==='food'?route:'health';
+    stage=route==='weight'?'metric':'';
+    trendMetric='体重'; trendRange=30; evidencePlan=null;
+    render('',false);
+    return true;
+  };
+  render('',false);
+})();
+</script>
+<script>
+(()=>{
+'use strict';
+const icons={"ChevronRight":"<path d=\"m9 18 6-6-6-6\"/>","Weight":"<circle cx=\"12\" cy=\"5\" r=\"3\"/><path d=\"M6.5 8a2 2 0 0 0-1.905 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.925-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z\"/>","Droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>","HeartPulse":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\"/>","Moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>","Footprints":"<path d=\"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z\"/><path d=\"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z\"/><path d=\"M16 17h4\"/><path d=\"M4 13h4\"/>","Timer":"<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/><line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>","Flame":"<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\"/>","Plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","ChevronLeft":"<path d=\"m15 18-6-6 6-6\"/>","Utensils":"<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\"/><path d=\"M7 2v20\"/><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7\"/>","ArrowUpRight":"<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>","ArrowDownRight":"<path d=\"m7 7 10 10\"/><path d=\"M17 7v10H7\"/>","AudioLines":"<path d=\"M2 10v3\"/><path d=\"M6 6v11\"/><path d=\"M10 3v18\"/><path d=\"M14 8v7\"/><path d=\"M18 5v13\"/><path d=\"M22 10v3\"/>","UserRound":"<circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/>","House":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","ChartNoAxesColumn":"<path d=\"M5 21v-6\"/><path d=\"M12 21V3\"/><path d=\"M19 21V9\"/>","MessageCircle":"<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>","Minus":"<path d=\"M5 12h14\"/>","Wifi":"<path d=\"M12 20h.01\"/><path d=\"M2 8.82a15 15 0 0 1 20 0\"/><path d=\"M5 12.859a10 10 0 0 1 14 0\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/>","Columns2":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18\"/>","PanelLeft":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>","PanelRight":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M15 3v18\"/>","Gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","RotateCcw":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>"};
+icons.X='<path d="M6 6l12 12M6 18 18 6"/>';
+icons.Weight='<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M7 8.5Q12 5 17 8.5M12 12l2-4"/>';
+const $=(el,q)=>el.querySelector(q), all=(el,q)=>[...el.querySelectorAll(q)];
+function icon(key,n=20,width=1.85){
+ return '<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round">'+icons[key]+'</svg>'
+}
+
+const scene=document.querySelector('.scene'), root=document.documentElement;
+const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+let factor=1,uid=0,mode=innerWidth>670?'both':'b';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ease='cubic-bezier(.2,.76,.22,1)';
+function animate(el,frames,time=300,delay=0,curve=ease){
+ if(!el||reduced.matches)return;
+ return el.animate(frames,{duration:time*factor,easing:curve,delay:delay*factor,fill:'backwards'})
+}
+reduced.onchange=()=>{if(reduced.matches)document.getAnimations().forEach(a=>a.finish())}
+function btn(act,txt,cls='',name=''){
+ return `<button type="button" data-act="${act}" class="${cls}" ${name?'aria-label="'+name+'" title="'+name+'"':''}>${txt}</button>`
+}
+const arrow=icon('ChevronRight',17),chev=`<span class="arrow">${arrow}</span>`;
+const today=new Date(), days=['日','一','二','三','四','五','六'];
+function day(i=0){return new Date(today.getFullYear(),today.getMonth(),today.getDate()+i)}
+function date(i=0,short=false){const t=day(i);return short?`${t.getMonth()+1}/${t.getDate()}`:`${t.getMonth()+1}月${t.getDate()}日`}
+const when=i=>i===0?'今天':i===-1?'昨天':date(i);
+const metrics={
+ weight:['体重','kg','Weight','#009d83',68.2,1,20,300],
+ fat:['体脂率','%','Droplet','#e9913f',18.4,1,1,80],
+ pulse:['静息心率','次/分','HeartPulse','#ee606e',61,0,25,230],
+ sleep:['睡眠时长','小时','Moon','#7870dc',7.6,1,0,24],
+ steps:['步数','步','Footprints','#009a72',5282,0,0,100000],
+ minutes:['训练时长','分钟','Timer','#348bee',40,0,0,1440],
+ burn:['训练消耗','千卡','Flame','#ef7b35',194,0,0,9000]
+}
+const goals={steps:6000,minutes:30,burn:300};
+const mainKeys=['weight','sleep','pulse','fat'];
+const records={}, meals=[["牛肉粉配卤蛋", 541], ["咖喱鸡肉杂粮饭", 716], ["鸡肉土豆炖菜配米饭", 829], ["酸奶和一小把坚果", 278]], sessions=[["杠铃卧推", 17, 84], ["坐姿划船", 14, 66], ["侧平举", 9, 44]];
+const weight=[69.6,69.8,69.5,69.2,69.4,69.3,69.7,69.6,69.2,69.1,68.8,68.9,69.2,69.1,68.7,68.5,68.6,69,68.8,68.7,68.4,68.2,68.5,68.8,68.7,68.4,68.1,68.0,68.4,68.2];
+let sequence=0,minute=581;
+for(const [key,[name,unit,ic,color,v,d]] of Object.entries(metrics)){
+ records[key]=Array.from({length:90},(_,j)=>{
+ const a=Math.sin(j*2.36+sequence)*.51+Math.cos(j*.63+sequence)*.63+Math.sin(j*.94)*.25;
+ const val=key==='weight'?(weight[29-j]??(69.7+a*.6+(j-30)*.013)):v+a*({pulse:4,sleep:1,fat:.52,steps:2350,minutes:18,burn:112}[key]);
+ return {id:sequence++,i:-j,value:j?+val.toFixed(d):v,time:(['steps','minutes','burn'].includes(key)?'20:':'07:')+String(10+(j*17+18)%50)}
+ })
+}
+const value=(key,i=0)=>records[key].find(x=>x.i===i).value;
+function num(key,n=value(key)){return n.toLocaleString('en-US',{minimumFractionDigits:metrics[key][5],maximumFractionDigits:metrics[key][5]})}
+function unit(s){return `<span class="unit">${s}</span>`}
+function label(key){const [name,,ic,col]=metrics[key];return `<span class="label" style="--accent:${col}">${icon(ic,17,2.15)}${name}</span>`}
+function cap(title,action='',text='全部'){return `<div class="head between"><h2>${title}</h2>${action?btn(action,text+arrow,'row more'):''}</div>`}
+function segment(values,sel,act){return `<div class="segment"><i style="transform:translateX(${sel*100}%)"></i>${values.map((x,i)=>btn(act+':'+i,x).replace('<button','<button aria-pressed="'+(i===sel)+'"')).join('')}</div>`}
+function series(k,n){return Array.from({length:n},(_,i)=>value(k,i-n+1))}
+function path(pts){
+ return pts.map(([x,y],i)=>{if(!i)return `M${x} ${y}`;const [px,py]=pts[i-1],w=(x-px)*.4;return `C${px+w} ${py} ${x-w} ${y} ${x} ${y}`}).join('')
+}
+function area(id,color){return `<defs><linearGradient id="f${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".23"/><stop offset="1" stop-color="${color}" stop-opacity=".005"/></linearGradient></defs>`}
+function spark(k){
+ const id=++uid,col=metrics[k][3],a=series(k,16),hi=Math.max(...a),lo=Math.min(...a),pts=a.map((v,i)=>[i*9.2,4+27*(hi-v)/(hi-lo||1)]),line=path(pts);
+ return `<svg class="spark" preserveAspectRatio="none" viewBox="0 0 140 40" aria-hidden="true">${area(id,col)}<path fill="url(#f${id})" d="${line} V40 H0Z"/><path class="line" d="${line}" stroke="${col}" fill="none" stroke-width="2.3" stroke-linecap="round" pathLength="1"/><circle cx="138" cy="${pts.at(-1)[1]}" r="2.5" fill="${col}"/></svg>`
+}
+function rings(){
+ const id=++uid,colors=[['#00a576','#43d8a1'],['#307fe8','#60bcff'],['#ff7135','#ffaf55']];
+ return `<div class="rings"><svg viewBox="0 0 200 200" aria-label="活动目标完成度">${Object.keys(goals).map((k,i)=>{
+ const r=89-21*i,amount=value(k)/goals[k],end=(amount>1?1+Math.min(.25,amount-1):amount),a=end*Math.PI*2, c=colors[i],circle=`cx="100" cy="100" r="${r}" fill="none" stroke-width="17"`;
+ return `<defs><linearGradient id="r${id}-${i}" x1="0" x2="1" y1=".1" y2=".8"><stop stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
+ <circle ${circle} stroke="${c[0]}" opacity=".12"/>
+ <g transform="rotate(-90 100 100)"><circle ${circle} class="arc" stroke="url(#r${id}-${i})" stroke-linecap="round" pathLength="1" stroke-dasharray="${Math.min(end,1)} 1" opacity="${end?1:0}"/>
+ ${end>1?`<circle class="caparc" ${circle} pathLength="1" stroke="${c[0]}" stroke-dasharray="${end-1} 1" stroke-linecap="round" style="filter:drop-shadow(0px 3px 3px #79300048)"/>`:''}</g>
+ ${end>.07?`<path class="ringArrow" d="M96 ${100-r}h9m-4 -4 4 4-4 4" stroke="white" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>`:''}`
+ }).join('')}</svg><div class="met center">${Object.keys(goals).filter(k=>value(k)>=goals[k]).length}/3<small>已达标</small></div></div>`
+}
+function activity(){
+ return `<div class="block hero"><div class="between"><h2>今日活动</h2>${btn('activity','详情'+arrow,'more row')}</div>
+ <div class="ringsRow">${rings()}<div class="legend">${Object.keys(goals).map(k=>`<button data-act="detail:${k}" style="text-align:left">${label(k)}<strong>${num(k)}</strong>${unit('/ '+num(k,goals[k])+(k==='steps'?'':' '+metrics[k][1]))}</button>`).join('')}</div></div></div>`
+}
+function tile(k){
+ return btn('detail:'+k,`<div class="between">${label(k)}${chev}</div><div class="num" data-number="${k}">${num(k)}${unit(metrics[k][1])}</div>${spark(k)}`,'block tile')
+}
+function bars(){
+ const vals=series('minutes',7);return `<div class="bars">${vals.map((x,i)=>`<div><i style="height:${Math.max(2,x/Math.max(...vals)*76)}%;opacity:${i===6?1:.55}"></i>${i===6?'今':days[day(i-6).getDay()]}</div>`).join('')}</div>`
+}
+function training(){
+ return btn('detail:minutes',`<div class="between"><div class="label">近 7 天训练时长</div>${chev}</div><div class="num" style="font-size:26px;margin-top:6px">${series('minutes',7).reduce((a,b)=>a+b,0)}${unit('分钟')}</div>${bars()}`,'block')
+}
+const plus=(key='weight')=>btn('edit:'+key,icon('Plus',24,2.2),'round dark','添加记录');
+function top(name,tools='',sub=''){return `<div class="between top"><div><h1>${name}</h1>${sub?`<div class="date">${sub}</div>`:''}</div><div class="row">${tools}</div></div>`}
+function home(){
+ return top('今日概览',plus(),date()+' · 星期'+days[today.getDay()])+activity()+cap('身体指标','data')+`<div class="grid">${mainKeys.map(tile).join('')}</div>`+cap('训练概览','train','查看')+training()
+}
+function back(title,right=''){return `<div class="between detailTop">${btn('back',icon('ChevronLeft',24),'round','返回')}<h1>${title}</h1>${right||'<span style="width:43px"></span>'}</div>`}
+function listRow(k){
+ const [name,u,ic,c]=metrics[k];return btn('detail:'+k,`<div class="pict" style="--accent:${c}">${icon(ic)}</div><b class="grow">${name}</b>${spark(k)}<strong>${num(k)}${unit(u)}</strong>${chev}`,'item')
+}
+function list(s){return `<div class="block list">${s}</div>`}
+function entries(type,arr){
+ return list(arr.map(([name,n,b])=>`<div class="item"><b class="grow" style="overflow-wrap:anywhere">${escapeText(name)}</b><strong>${n}${unit(type==='meal'?'千卡':'分钟')}${b!=null?' · '+b+unit('千卡'):''}</strong></div>`).join(''))
+}
+function escapeText(s){return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}
+function dataView(s){
+ const tab=s.tab;
+ return top('数据',plus(['weight','exercise','meal'][tab]))+segment(['健康','训练','饮食'],tab,'tab')+`<div class="tabbody">${tab===0?list(mainKeys.map(listRow).join(''))+cap('活动')+list(Object.keys(goals).map(listRow).join('')):tab===1?training()+cap('今日训练')+entries('exercise',sessions)+btn('edit:exercise','记录训练','primary'):`<div class="block">${icon('Utensils',25)}<p class="sub" style="margin:15px 0 4px">今日摄入</p><div class="num" style="font-size:38px">${meals.reduce((a,b)=>a+b[1],0).toLocaleString('en-US')}${unit('千卡')}</div></div>`+cap('今日饮食')+entries('meal',meals)+btn('edit:meal','记录饮食','primary')}</div>`
+}
+function chart(s){
+ const k=s.metric,[name,u,ic,col,,digits]=metrics[k],n=s.n,a=series(k,n),min=Math.min(...a),max=Math.max(...a),id=++uid;
+ const gap=Math.max(10**-digits,(max-min)/4),base=10**Math.floor(Math.log10(gap)),step=+[1,1.5,2,2.5,3,4,5,6,8,10].map(t=>t*base).find(v=>v+1e-9>=gap).toPrecision(4);
+ const lo=Math.floor((min+.000001)/step)*step,count=Math.max(3,Math.ceil((max-lo)/step-1e-8)),hi=lo+count*step;
+ const pts=a.map((v,i)=>[6+i*271/(n-1),12+(hi-v)/(hi-lo)*161]),line=path(pts);
+ const stat=(label,v)=>`<div><div class="sub">${label}</div><strong>${num(k,v)}</strong></div>`;
+ return `<div class="block chartCard" style="--accent:${col}">
+ <div class="between"><span class="sub selectedDate"></span><span class="change"></span></div>
+ <div class="num" data-number="${k}"><span class="read"></span>${unit(u)}</div>
+ <div class="graph" role="slider" tabindex="0" aria-label="${name}趋势，左右方向键切换日期" aria-valuemin="1" aria-valuemax="${n}">
+ <svg viewBox="0 0 328 205">${area(id,col)}
+ ${Array.from({length:count+1},(_,j)=>`<path d="M6 ${12+j*161/count}h273" stroke="#dbe6e2" stroke-dasharray="3 4"/><text x="327" text-anchor="end" y="${16+j*161/count}">${num(k,hi-j*step)}</text>`).join('')}
+ <path class="wash" d="${line} V173H6Z" fill="url(#f${id})"/>
+ <path class="line" pathLength="1" d="${line}" stroke="${col}" fill="none" stroke-width="3" stroke-linecap="round"/>
+ ${pts.map(([x,y],j)=>`<circle data-point="${j}" cx="${x}" cy="${y}" r="${n===7?3.7:0}" fill="white" stroke="${col}" stroke-width="2"/>`).join('')}
+ ${Array.from({length:n===7?7:5},(_,j)=>{const index=Math.round(j*(n-1)/(n===7?6:4));return `<text x="${pts[index][0]}" text-anchor="${!j?'start':index===n-1?'end':'middle'}" y="198">${index===n-1?'今天':date(index-n+1,true)}</text>`}).join('')}
+ <g class="marker" fill="${col}"><path stroke="${col}" opacity=".54" stroke-dasharray="4 3"/><circle r="13" opacity=".14"/><circle r="6.5" stroke="#fff" stroke-width="3"/></g>
+ </svg></div>
+ <div class="stats">${stat('平均',a.reduce((x,y)=>x+y,0)/n)}${stat('最高',max)}${stat('最低',min)}</div></div>`
+}
+function point(s,index){
+ const el=s.view,k=s.metric,n=s.n,idx=clamp(index,0,n-1),i=idx+1-n,v=value(k,i),delta=+(v-value(k,i-1)).toFixed(metrics[k][5]);
+ s.idx=idx;const g=$(el,'.graph'),pt=$(g,'[data-point="'+idx+'"]'),m=$(g,'.marker'),x=pt.getAttribute('cx'),y=+pt.getAttribute('cy');
+ m.setAttribute('transform',`translate(${x} ${y})`);$(m,'path').setAttribute('d',`M0 0V${173-y}`);
+ $(el,'.read').textContent=num(k,v);
+ $(el,'.selectedDate').textContent=date(i)+' · '+(i?('星期'+days[day(i).getDay()]):'今天');
+ $(el,'.change').innerHTML='较前日 '+(delta===0?'持平':icon(delta>0?'ArrowUpRight':'ArrowDownRight',16,2.3)+num(k,Math.abs(delta))+' '+metrics[k][1]);
+ g.setAttribute('aria-valuenow',idx+1);g.setAttribute('aria-valuetext',date(i)+' '+num(k,v)+metrics[k][1])
+}
+function bindGraph(s){
+ const g=$(s.view,'.graph');if(!g)return;
+ point(s,s.idx??s.n-1);
+ function move(e){let box=g.getBoundingClientRect();point(s,Math.round(((e.clientX-box.left)/box.width*328-6)/271*(s.n-1)))}
+ g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);move(e)};
+ g.onpointermove=e=>{if(g.hasPointerCapture(e.pointerId))move(e)};
+ g.onkeydown=e=>{let x={ArrowRight:s.idx+1,ArrowLeft:s.idx-1,Home:0,End:s.n-1}[e.key];if(x!==undefined){e.preventDefault();point(s,x)}}
+}
+function historyList(s){
+ const k=s.metric,[name,u,ic,col]=metrics[k];
+ return list(records[k].slice(0,s.limit).map(({i,id,time,value:v},j)=>{
+ const change=v-(records[k][j+1]?.value??v);
+ return btn('record:'+id,`<div class="grow"><b>${when(i)}</b><span class="sub">${time}</span></div><strong>${num(k,v)}${unit(u)}</strong><span class="row" style="justify-content:flex-end;min-width:61px;font-size:13px;color:#738681;gap:1px">${change===0?'—':icon(change>0?'ArrowUpRight':'ArrowDownRight',15)+num(k,Math.abs(change))}</span>${chev}`,'item')}).join(''))
+}
+function detail(s){
+ return back(metrics[s.metric][0],plus(s.metric))+segment(['7 天','30 天','90 天'],[7,30,90].indexOf(s.n),'range')+chart(s)+cap('历史记录','limit',s.limit===4?'全部':'收起')+historyList(s)
+}
+function coach(s){
+ return top('AI 教练')+`<div class="block"><span style="color:var(--green)">${icon('AudioLines',34)}</span><h2 style="margin:18px 0 10px">本周训练回顾</h2><p>近 7 天共训练 ${series('minutes',7).reduce((x,y)=>x+y)} 分钟。今天完成了 ${sessions.length} 项训练。</p></div>`+s.chat.map(([q,a])=>`<div class="ask" style="width:max-content">${q}</div><div class="block bubble">${a}</div>`).join('')+cap('查看数据')+['最近体重变化如何？','今天练了什么？','近一周睡了多久？'].map((q,i)=>btn('ask:'+i,q,'ask')).join('')
+}
+function profile(){
+ return top('我的')+`<div class="block row" style="gap:16px"><div class="avatar center">${icon('UserRound',32)}</div><div><h2>CodeWater</h2><div class="sub">活动目标 · 每日</div></div></div>`+cap('调整目标')+list(Object.keys(goals).map(k=>btn('goal:'+k,`<div class="grow">${label(k)}</div><strong>${num(k,goals[k])}${unit(metrics[k][1])}</strong>${chev}`,'item')).join(''))+cap('今日记录')+list(mainKeys.map(listRow).join(''))
+}
+const views={home,data:dataView,detail,coach,profile,activity:()=>back('今日活动')+activity().replace(btn('activity','详情'+arrow,'more row'),'')+cap('活动详情')+list(Object.keys(goals).map(listRow).join(''))+cap('训练明细')+entries('exercise',sessions)};
+const navs=[['home','House','首页'],['data','ChartNoAxesColumn','数据'],['coach','MessageCircle','AI 教练'],['profile','UserRound','我的']];
+function replay(el){
+ all(el,'.arc').forEach((p,i)=>{animate(p,[{strokeDasharray:'0 1'},{strokeDasharray:p.getAttribute('stroke-dasharray')}],780,65*i)});
+ all(el,'.ringArrow,.met,.caparc').forEach(p=>animate(p,[{opacity:0},{opacity:1}],200,p.matches('.caparc')?735:170));
+ all(el,'.line').forEach((p,i)=>animate(p,[{strokeDasharray:'0 1'},{strokeDasharray:'1 1'}],p.closest('.spark')?465:730,45*i));
+ all(el,'.wash,.marker').forEach(p=>animate(p,[{opacity:0},{opacity:1}],310,405));
+ all(el,'.bars i').forEach((p,i)=>animate(p,[{transform:'scaleY(0)'},{transform:'none'}],360,i*32))
+}
+function getBox(el,q){return $(el,q)?.getBoundingClientRect()}
+function render(s,how='',scroll=0){
+ const el=s.view,old=getBox(el,'.segment i'),q='[data-number="'+s.metric+'"]',source=getBox(el,q);
+ const before=getBox(el,'.segment button[aria-pressed=true]');
+ const fromCard=getBox(el,'[data-act="detail:'+s.metric+'"].tile');
+ const oldCard=getBox(el,'.chartCard');
+ const focused=el.contains(document.activeElement)?document.activeElement.dataset.act:null;
+ s.view.classList.toggle('can-back',!!s.stack.length);
+ s.view.innerHTML=views[s.page](s);
+ s.view.scrollTop=scroll;bindGraph(s);
+ const active=navs.findIndex(x=>x[0]===s.section);
+ $(s.phone,'.dock i').style.transform='translateX('+active*100+'%)';
+ all(s.phone,'.dock button').forEach((b,i)=>b.setAttribute('aria-pressed',active===i));
+ if(how==='switch'||how==='range'){
+ const indicator=$(el,'.segment i'),current=indicator.getBoundingClientRect(),ratio=s.phone.getBoundingClientRect().width/s.phone.offsetWidth;
+ if(old&&before)animate(indicator,[{translate:((old.x-current.x)/ratio)+'px 0'},{translate:'0 0'}],265);
+ if(how==='switch')animate($(el,'.tabbody'),[{opacity:.15,translate:'0 6px'},{opacity:1,translate:'0 0'}],220)
+ else replay($(el,'.chartCard'))
+ }
+ if(['open','back','nav'].includes(how)){
+ const direction=how==='back'?-1:1;
+ animate(el,[{opacity:.25,transform:how==='nav'?'translateY(6px)':'translateX('+direction*16+'px)'},{opacity:1,transform:'none'}],240);
+ const target=$(el,q);
+ if(source&&target&&how!=='nav'){
+ const end=target.getBoundingClientRect(),scale=s.phone.offsetWidth/s.phone.getBoundingClientRect().width;
+ animate(target,[{transformOrigin:'0 0',transform:`translate(${(source.x-end.x)*scale}px,${(source.y-end.y)*scale}px) scale(${source.height/end.height})`},{transformOrigin:'0 0',transform:'none'}],335)
+ }
+ if(how==='open'&&fromCard){
+   const card=$(el,'.chartCard'),box=card.getBoundingClientRect(),scale=s.phone.offsetWidth/s.phone.getBoundingClientRect().width;
+   const dx=(fromCard.x-box.x)*scale,dy=(fromCard.y-box.y)*scale;
+   animate(card,[{clipPath:'inset('+dy+'px '+(box.width*scale-dx-fromCard.width*scale)+'px '+(box.height*scale-dy-fromCard.height*scale)+'px '+dx+'px round 22px)',opacity:.5},{clipPath:'inset(0px 0px 0px 0px round 26px)',opacity:1}],345)
+ }
+ if(how==='back'&&oldCard){
+   const tile=$(el,'[data-act="detail:'+s.metric+'"].tile');
+   animate(tile,[{scale:1.07,boxShadow:'0 7px 32px #12846632'},{scale:1}],340);
+ }
+ if(how==='open')replay(el)
+ }
+ if(focused&&['switch','range','update'].includes(how))$(el,'[data-act="'+focused+'"]')?.focus({preventScroll:true})
+}
+function remember(s){return {page:s.page,section:s.section,metric:s.metric,n:s.n,idx:s.idx,limit:s.limit,tab:s.tab,scroll:s.view.scrollTop}}
+function go(s,page,key){
+ s.stack.push(remember(s));Object.assign(s,{page,metric:key||s.metric,n:30,idx:29,limit:4});render(s,'open')
+}
+function backPage(s){
+ const old=s.stack.pop();if(!old)return navigate(s,'data');
+ const k=s.metric;Object.assign(s,old);if(s.page==='home')s.metric=k;render(s,'back',old.scroll)
+}
+function navigate(s,name,tab){
+ if(s.section===name&&s.page===name&&tab==null){s.view.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'});return}
+ if(s.page===s.section)s.positions[s.page]=s.view.scrollTop;
+ else s.positions[s.section]=s.stack[0]?.scroll||0;
+ s.page=s.section=name;s.stack=[];if(tab!=null)s.tab=tab;render(s,'nav',tab!=null?0:s.positions[name]||0)
+}
+function toast(s,t){
+ const el=$(s.phone,'.toast');el.textContent=t;el.hidden=false;animate(el,[{opacity:0,translate:'-50% 9px'},{opacity:1,translate:'-50% 0px'}],210);clearTimeout(s.timer);s.timer=setTimeout(()=>el.hidden=true,1700)
+}
+function sync(k){
+ for(const s of screens){
+ if(s.frame)continue;
+ const old=$(s.view,'[data-number="'+k+'"]')?.textContent;
+ const was=all(s.view,'.arc').map(x=>x.getAttribute('stroke-dasharray'));
+ if(s.page==='detail'&&s.metric!==k)continue;
+ if(s.page==='detail')s.idx=s.n-1;
+ render(s,'update',s.view.scrollTop);
+ const target=$(s.view,'[data-number="'+k+'"]');
+ if(target&&old!==target.textContent)animate(target,[{opacity:.4,translate:'0 5px',color:'#00866e'},{opacity:1,translate:'0 0'}],380);
+ all(s.view,'.arc').forEach((p,i)=>{if(was[i])animate(p,[{strokeDasharray:was[i]},{strokeDasharray:p.getAttribute('stroke-dasharray')}],500)})
+ if(k&&s.metric===k&&s.page==='detail')animate($(s.view,'.marker'),[{opacity:.2},{opacity:1}],410)
+ }
+}
+
+function closeSheet(s,force=false){
+ if(s.dirty&&!force){
+ const c=$(s.modal,'.confirm');c.hidden=false;c.focus({preventScroll:true});
+ return
+ }
+ s.modal.classList.remove('open');s.modal.inert=true;s.view.inert=false;$(s.phone,'.dock').inert=false;
+ clearTimeout(s.closing);s.closing=setTimeout(()=>{s.modal.hidden=true;s.modal.innerHTML=''},reduced.matches?0:factor*320);
+ if(s.previous?.isConnected)s.previous.focus({preventScroll:true})
+}
+function sheet(s,content){
+ const m=s.modal;clearTimeout(s.closing);s.dirty=false;
+ if(!m.classList.contains('open'))s.previous=document.activeElement;
+ s.view.inert=true;$(s.phone,'.dock').inert=true;m.inert=false;m.hidden=false;
+ m.innerHTML=`<form class="sheet" role="dialog" aria-label="记录详情"><div class="grip center"></div>${content}${btn('discard','放弃未保存的修改','confirm').replace('<button','<button hidden')}</form>`;
+ const form=$(m,'form'),handle=$(m,'.grip');form.oninput=()=>{s.dirty=true;$(m,'.confirm').hidden=true};
+ form.onsubmit=e=>e.preventDefault();form.getBoundingClientRect();m.classList.add('open');
+ $(form,'button')?.focus({preventScroll:true});
+ let start,dist,time;
+ handle.onpointerdown=e=>{start=e.clientY;dist=0;time=e.timeStamp;handle.setPointerCapture(e.pointerId);form.style.transition='none'};
+ handle.onpointermove=e=>{if(!handle.hasPointerCapture(e.pointerId))return;dist=Math.max(0,(e.clientY-start)*s.phone.offsetWidth/s.phone.getBoundingClientRect().width);form.style.transform='translateY('+dist+'px)'};
+ handle.onpointerup=handle.onpointercancel=e=>{form.style.transition='';form.style.transform='';if(e.type==='pointerup'&&(dist>85||dist>22&&dist/(e.timeStamp-time)>.65))closeSheet(s)};
+ return form
+}
+function sheetTitle(title){return `<div class="between"><h2>${title}</h2>${btn('close',icon('X',19),'round','关闭')}</div>`}
+function edit(s,k,goal=false){
+ const exercise=k==='exercise',meal=k==='meal',simple=!exercise&&!meal;
+ const options=[...mainKeys,'steps','exercise','meal'],item=metrics[k],digits=item?.[5]??0;
+ const init=goal?goals[k]:simple?value(k):exercise?30:420;
+ const unitName=simple?item[1]:exercise?'分钟':'千卡';
+ const min=goal?1:simple?item[6]:1,max=simple?item[7]:exercise?1440:10000,step=10**-digits;
+ const f=sheet(s,sheetTitle(goal?'调整'+item[0]+'目标':'添加记录')+
+ (goal?'':`<label class="inputrow">记录类型<select name="kind">${options.map(x=>`<option value="${x}" ${k===x?'selected':''}>${metrics[x]?.[0]||(x==='meal'?'饮食':'训练')}</option>`).join('')}</select></label>`)+
+ (!simple?`<label class="inputrow">${meal?'餐食':'训练'}名称<input name="entry" required maxlength="28" value="${meal?'下午加餐':'户外跑步'}"></label>`:'')+
+ `<div class="reading center">${btn('step:-1',icon('Minus'),'round','减少')}<input aria-label="数值" name="amount" inputmode="decimal" type="number" min="${min}" max="${max}" step="${step}" required value="${init.toFixed(digits)}">${btn('step:1',icon('Plus'),'round','增加')}</div><div class="center sub" style="margin-bottom:12px">${unitName}</div><div class="ruler" title="左右拖动调整数值"></div>`+
+ (exercise?'<label class="inputrow">消耗（千卡）<input type="number" name="energy" value="220" required min="0" max="5000"></label>':'')+
+ `<button class="primary" type="submit">${goal?'更新目标':'保存记录'}</button>`);
+ const r=$(f,'.ruler'),field=f.elements.amount;
+ const drafts=s.drafts??={};
+ const draftKey=(goal?'goal:':'')+k;
+ if(drafts[draftKey]){
+  for(const [key,n] of Object.entries(drafts[draftKey]))if(f.elements[key])f.elements[key].value=n;
+  s.dirty=true
+ }
+ s.dirty=Object.keys(drafts).length>0;
+ if(!goal)f.elements.kind.onchange=e=>edit(s,e.target.value);
+ f.addEventListener('input',e=>{if(e.target.name!=='kind'){drafts[draftKey]=Object.fromEntries(new FormData(f));delete drafts[draftKey].kind}});
+ const increment=k==='steps'?100:step;
+ function setReading(n){field.value=clamp(n,min,max).toFixed(digits);field.dispatchEvent(new Event('input',{bubbles:true}));r.style.backgroundPosition='calc(50% + '+(-Math.round(+field.value/increment)*12%60)+'px) 14px'}
+ s.step=i=>setReading(+field.value+increment*i);
+ let origin,initial;
+ r.onpointerdown=e=>{origin=e.clientX;initial=+field.value;r.setPointerCapture(e.pointerId)};
+ r.onpointermove=e=>{if(r.hasPointerCapture(e.pointerId))setReading(initial+Math.round((origin-e.clientX)/12*s.phone.offsetWidth/s.phone.getBoundingClientRect().width)*increment)};
+ f.onsubmit=e=>{
+ e.preventDefault();const v=+field.value,time=Math.floor(++minute/60)+':'+String(minute%60).padStart(2,'0');
+ $(s.phone,'.status b').textContent=time;
+ const add=(key,x)=>records[key].unshift({id:sequence++,i:0,value:x,time});
+ if(goal)goals[k]=v;
+ else if(simple)add(k,v);
+ else{
+ const name=f.elements.entry.value.trim();if(!name)return toast(s,'请填写名称');
+ if(meal)meals.push([name,v]);else{const b=+f.elements.energy.value;sessions.push([name,v,b]);add('minutes',value('minutes')+v);add('burn',value('burn')+b)}
+ }
+ delete drafts[draftKey];closeSheet(s,true);
+ if(exercise||meal){if(s.page==='data')s.tab=exercise?1:2}
+ sync(exercise?'minutes':k);if(exercise)sync('burn');
+ toast(s,goal?'目标已更新':'已保存')
+ }
+}
+function perform(s,act){
+ const [a,x]=act.split(':');switch(a){
+ case 'nav':navigate(s,x);break;
+ case 'data':navigate(s,'data',0);break;
+ case 'train':navigate(s,'data',1);break;
+ case 'back':backPage(s);break;
+ case 'activity':go(s,'activity');break;
+ case 'detail':go(s,'detail',x);break;
+ case 'tab':if(s.tab!==+x){s.tab=+x;render(s,'switch')}break;
+ case 'range':if(s.n!==[7,30,90][x]){s.n=[7,30,90][x];s.idx=s.n-1;render(s,'range',s.view.scrollTop)}break;
+ case 'limit':s.limit=s.limit===4?records[s.metric].length:4;render(s,'update',s.view.scrollTop);break;
+ case 'edit':edit(s,x==='minutes'||x==='burn'?'exercise':x);break;
+ case 'goal':s.drafts={};edit(s,x,true);break;
+ case 'step':s.step(+x);break;
+ case 'record':{
+ const r=records[s.metric].find(z=>z.id===+x);
+ sheet(s,sheetTitle(metrics[s.metric][0])+`<div class="reading num" style="font-size:40px">${num(s.metric,r.value)}${unit(metrics[s.metric][1])}</div><div class="sub">${day(r.i).getFullYear()}年${date(r.i)} · ${r.time}</div>${btn('locate:'+r.i,'查看当天趋势','primary')}`);break}
+ case 'locate':closeSheet(s,true);if(+x<=-s.n)s.n=90;s.idx=s.n-1+Number(x);render(s,'range');break;
+ case 'close':closeSheet(s);break;
+ case 'discard':s.drafts={};closeSheet(s,true);break;
+ case 'ask':{
+ const q=['最近体重变化如何？','今天练了什么？','近一周睡了多久？'][x];
+ const diff=+(value('weight')-value('weight',-6)).toFixed(1);
+ const answer=[`今天记录的体重是 ${num('weight')} kg，和  ${date(-6)} 相比${diff?(diff>0?'增加':'减少')+'了 '+Math.abs(diff)+' kg':'持平'}。`,sessions.map(([n,m])=>`${n} · ${m} 分钟`).join('\n'),`近 7 天平均每晚睡眠 ${(series('sleep',7).reduce((a,b)=>a+b)/7).toFixed(1)} 小时，昨晚记录了 ${num('sleep')} 小时。`][x];
+ s.chat.push([q,escapeText(answer)]);render(s,'update',s.view.scrollTop);s.view.scrollTop=s.view.scrollHeight;animate(all(s.view,'.bubble').at(-1),[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}]);break}
+ }
+}
+function enableBack(s){
+ const el=s.view;let active=null;
+ el.addEventListener('pointerdown',e=>{
+  const box=el.getBoundingClientRect();
+  if(!s.stack.length||e.target.closest('.graph,button,input')||e.clientX-box.left>box.width*.25||!e.isPrimary)return;
+  active={x:e.clientX,y:e.clientY,t:e.timeStamp,dx:0,w:box.width};
+  el.setPointerCapture(e.pointerId)
+ });
+ el.addEventListener('pointermove',e=>{
+  if(!active||!el.hasPointerCapture(e.pointerId))return;
+  const dx=e.clientX-active.x;
+  if(!active.dx&&Math.abs(e.clientY-active.y)>Math.max(8,dx)){active=null;return}
+  active.dx=clamp(dx/active.w,0,1);
+  if(!reduced.matches)el.style.transform='translateX('+active.dx*88+'%) scale('+(1-active.dx*.06)+')';
+  el.style.opacity=1-active.dx*.55
+ });
+ function release(e){
+  if(!active)return;
+  const progress=active.dx;const done=e.type==='pointerup'&&(progress>.33||progress>.1&&e.timeStamp-active.t<190);
+  active=null;const transform=el.style.transform;el.style.transform='';el.style.opacity='';
+  if(done)backPage(s);
+  else if(progress)animate(el,[{transform,opacity:1-progress*.55},{transform:'none',opacity:1}],220)
+ }
+ el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release)
+}
+function makeOriginal(slot,id){
+ const phone=$(slot,'.phone');
+ phone.classList.add('legacy');
+ const frame=document.createElement('iframe');
+ frame.title='AutoHealth 原版 v1.1 交互原型';
+ phone.querySelector('.app').replaceWith(frame);
+ $(phone,'.dock').remove();
+ const sample=JSON.parse(document.getElementById('original-sample').textContent);
+ // Use identical initial health measurements, activities and meals. Both versions keep edits local.
+ const names=[...mainKeys,'steps'];
+ const shared=names.map(k=>metrics[k][0]);
+ sample.entries=sample.entries.filter(e=>!shared.includes(e.measure));
+ const end=Date.parse(sample.endDate);
+ for(const key of names){
+  const measure=metrics[key][0];
+  for(const {i,id,value:amount,time:measuredTime} of records[key].slice(0,30)){
+   const date=new Date(end+i*86400000).toISOString().slice(0,10);
+   sample.entries.push({id:'compare-'+id,date,kind:'health',name:measure,measure,amount,measuredTime,source:'模拟记录'});
+  }
+ }
+ frame.srcdoc=document.getElementById('original-frame').textContent
+  +'<script type="application/json" id="sampleMonth">'+JSON.stringify(sample)+'<\/script>'
+  +'<script>'+document.getElementById('original-code').textContent+'<\/script></body></html>';
+ return {id,slot,phone,frame}
+}
+function make(id){
+ const slot=document.createElement('section');slot.className='slot';
+ const title=id==='a'?'AutoHealth 原版 · v1.1':'codeWaterDesign V1';
+ slot.setAttribute('aria-label',title);
+ slot.innerHTML=`<div class="version">${title}</div><div class="device"><div class="phone">
+ <div class="status between" aria-hidden="true"><b>9:41</b><div class="row" style="gap:5px"><svg width="18" height="13" viewBox="0 0 18 13">${[0,1,2,3].map(i=>`<rect x="${i*4.6}" y="${9-i*3}" width="3.3" height="${4+i*3}" rx="1" fill="currentColor"/>`).join('')}</svg>${icon('Wifi',17,3)}<svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21.5" height="11" rx="3.5" fill="none" stroke="#8b9993"/><rect x="2" y="2" width="18.4" height="8" rx="2"/><path d="M23.3 4v4q3-2 0-4"/></svg></div></div>
+ <div class="app"><div class="scroll"></div></div><nav class="dock"><i></i>${navs.map(([key,ic,t])=>btn('nav:'+key,icon(ic,23)+t,'center')).join('')}</nav>
+ <div class="overlay" hidden></div><div class="toast" role="status" hidden></div><div class="homebar"></div></div></div>`;
+ scene.append(slot);
+ if(id==='a')return makeOriginal(slot,id);
+ const s={id,slot,phone:$(slot,'.phone'),view:$(slot,'.scroll'),modal:$(slot,'.overlay'),page:'home',section:'home',stack:[],metric:'weight',idx:29,n:30,tab:0,limit:4,chat:[],positions:{}};
+
+ slot.onclick=e=>{if(e.target===s.modal){closeSheet(s);return}const b=e.target.closest('button[data-act]');if(b)perform(s,b.dataset.act)};
+ slot.onkeydown=e=>{if(e.key==='Escape'){if(s.modal.classList.contains('open'))closeSheet(s);else if(s.stack.length)backPage(s)}};
+ enableBack(s);render(s);return s
+}
+const screens=['a','b'].map(make);
+const modes=document.querySelector('.mode'),tools=document.querySelector('.tools');
+modes.innerHTML=[['both','Columns2','双屏对比'],['a','PanelLeft','原版'],['b','PanelRight','新版']].map(([k,ic,t])=>btn(k,icon(ic,16)+t,'center')).join('');
+tools.innerHTML=btn('slow',icon('Gauge',17)+'<span>慢放</span>','center','慢放动效')+btn('replay',icon('RotateCcw',16)+'<span>重播</span>','center','重播当前动效');
+tools.insertAdjacentHTML('afterbegin',`<label class="comparePicker">同页对比${icon('ChevronRight',14)}<select aria-label="同页对比">
+ <option value="" disabled selected>两边同时打开…</option>
+ <option value="home">首页</option><option value="health">健康数据</option>
+ <option value="weight">体重 · 30 天</option><option value="training">训练</option>
+ <option value="food">饮食</option><option value="coach">AI 教练</option><option value="profile">我的</option>
+ </select></label>`);
+$(tools,'select').onchange=e=>{
+ const route=e.target.value; e.target.value='';
+ const [a,b]=screens;
+ if(b.modal.classList.contains('open')||!a.frame.contentWindow.showComparison?.(route)){
+  toast(b,'请先关闭记录或选择面板');return;
+ }
+ const tab=['health','training','food'].indexOf(route);
+ b.stack=[];b.tab=Math.max(0,tab);b.page=b.section=tab>=0||route==='weight'?'data':route;
+ if(route==='weight'){
+  b.stack.push({...remember(b),scroll:0});
+  Object.assign(b,{page:'detail',metric:'weight',n:30,idx:29,limit:4})
+ }
+ render(b,'nav');
+ replay(b.view)
+};
+$(tools,'[data-act=slow]').setAttribute('aria-pressed',false);
+function fit(){
+ const dual=mode==='both';
+ tools.querySelector('.comparePicker').hidden=!dual;
+ all(tools,'button').forEach(b=>b.hidden=mode==='a');scene.classList.toggle('single',!dual);
+ all(modes,'button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.act===mode));
+ const available=scene.clientWidth-(dual?parseFloat(getComputedStyle(scene).gap):0);
+ const scale=Math.min(1.15,(available-(innerWidth>670?50:12))/(dual?844:422),(scene.clientHeight-(innerWidth>670?46:dual?42:12))/872);
+ for(const s of screens){
+ s.slot.hidden=!dual&&s.id!==mode;
+ const full=!dual&&innerWidth<=520;
+ s.slot.style.width=full?'100%':422*scale+'px';s.slot.style.height=full?'100%':872*scale+'px';
+ $(s.slot,'.device').style.transform=full?'none':'scale('+scale+')'
+ }
+}
+modes.onclick=e=>{let b=e.target.closest('button');if(!b)return;mode=b.dataset.act;fit();screens.filter(s=>!s.slot.hidden).forEach(s=>animate(s.slot,[{opacity:.5,scale:.98},{opacity:1,scale:1}],240))};
+tools.onclick=e=>{let b=e.target.closest('button');if(!b)return;
+ if(b.dataset.act==='slow'){factor=factor===1?2.5:1;root.style.setProperty('--time',factor);b.setAttribute('aria-pressed',factor>1);$(b,'span').textContent=factor===1?'慢放':'0.4×'}
+ else for(const s of screens.filter(s=>!s.slot.hidden&&!s.frame)){replay(s.view);animate($(s.phone,'.dock i'),[{scale:.84},{scale:1}],320);if(!$(s.view,'.arc,.line,.bars'))animate(s.view,[{opacity:.35,translate:'0 7px'},{opacity:1,translate:'0 0'}])}
+};
+window.addEventListener('resize',fit);fit();replay(screens[1].view);
+})();
+</script>
+<!-- ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+</body>
+</html>

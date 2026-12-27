@@ -4,30 +4,7 @@ import pytest
 
 from app.intelligence import gateway, workflow
 from app.intelligence.evidence import PAPERS
-
-LINKS = {
-    "activity_sleep": (33571893, "10.1016/j.smrv.2021.101426"),
-    "training_food": (23114732, "10.1123/ijsnem.23.3.210"),
-    "pulse": (32552580, "10.1080/02640414.2020.1767348"),
-    "oximetry": (26179876, "10.1186/s13054-015-0984-8"),
-    "steps": (32897239, "10.2196/18694"),
-    "bmi": (27340299, "10.1097/NT.0000000000000092"),
-    "impedance": (15556267, "10.1016/j.clnu.2004.09.012"),
-    "volume": (19130641, "10.1519/JSC.0b013e31818efdfe"),
-    "resistance": (41843416, "10.1249/MSS.0000000000003897"),
-    "activity": (33239350, "10.1136/bjsports-2020-102955"),
-    "diary": (25372176, "10.1590/S0034-8910.2014048005154"),
-    "protein": (28698222, "10.1136/bjsports-2017-097608"),
-    "sleep": (26039963, "10.5665/sleep.4716"),
-    "heart": (24578692, "10.3389/fphys.2014.00073"),
-    "weight": (24504358, "10.1159/000356147"),
-    "anthropometry": (35743690, "10.3390/jpm12060906"),
-    "mifflin": (2305711, "10.1093/ajcn/51.2.241"),
-    "sleep_variation": (38831959, "10.2147/NSS.S452033"),
-    "pace": (42467613, "10.1371/journal.pone.0352808"),
-    "effort": (27531969, "10.1519/SSC.0000000000000218"),
-    "monitoring": (26479070, "10.1037/bul0000025"),
-}
+from evaluations.publications import LINKS
 
 
 def test_registry_publication_identifiers_are_traceable():
@@ -123,3 +100,69 @@ def test_all_and_only_analytical_tools_have_reviewed_methods(api):
 )
 def test_citations_match_requested_measure(q, expected, api):
     assert api.post("ai/analysis", json={"text": q}).json()["papers"] == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "papers"),
+    [
+        ("训练后第二天的睡眠有文献吗", ["activity_sleep"]),
+        ("训练日蛋白质的研究依据", ["training_food", "diary"]),
+        ("我的体重对比个人基线有依据吗，给我PMID", ["weight"]),
+        ("我的睡眠基线的文献，和个人基线有关的", ["sleep_variation"]),
+        ("BMI 计算公式", ["bmi"]),
+    ],
+)
+def test_evidence_queries_do_not_imply_personal_observations_or_irrelevant_papers(
+    api, text, papers
+):
+    report = api.post("ai/analysis", json={"text": text}).json()
+    assert report["tools"] == ["evidence_lookup"]
+    assert report["papers"] == papers
+    assert " 的记录" not in report["answer"] and report["start"] not in report["answer"]
+
+
+def test_status_describes_available_local_capabilities_without_private_content(api):
+    from app.intelligence.evidence import EDITION
+    from app.intelligence.skills import SKILLS
+    from app.intelligence.tools import TOOLS
+
+    report = api.get("ai/status").json()
+    assert set(report["agents"]) == {"SuperAgent", "PlanDraftAgent", "PlanReviewAgent"}
+    assert set(report["tools"]) == set(TOOLS)
+    assert set(report["skills"]) == set(SKILLS)
+    assert (
+        report["version"] == workflow.VERSION and report["evidence_edition"] == EDITION
+    )
+
+
+def test_full_text_reference_and_article_locator_do_not_depend_on_mutable_results():
+    assert (
+        PAPERS["diary"].reference()["original"]
+        == "https://pmc.ncbi.nlm.nih.gov/articles/PMC4211566/"
+    )
+    assert PAPERS["pace"].page == 6
+    from evaluations.publications import PMC
+
+    assert {r.pmid: r.pmcid for r in PAPERS.values() if r.pmcid} == PMC
+
+
+def test_checked_in_review_index_covers_every_method_and_exact_source_link():
+    from pathlib import Path
+
+    from app.intelligence.evidence import EDITION, METHODS
+
+    root = Path(__file__).resolve().parents[2] / "docs"
+    literature = (root / "literature.md").read_text(encoding="utf-8")
+    algorithms = (root / "coach-evidence.md").read_text(encoding="utf-8")
+    assert EDITION in literature
+    for name, paper in PAPERS.items():
+        (row,) = [
+            line for line in literature.splitlines() if line.startswith(f"| `{name}` |")
+        ]
+        assert all(
+            paper.reference()[k] in row
+            for k in ("pubmed", "source", "original", "title")
+        )
+    for name, method in METHODS.items():
+        assert f"`{name}`" in algorithms
+        assert method.formula in literature and method.limits in literature

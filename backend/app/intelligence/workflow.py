@@ -23,6 +23,7 @@ from .skills import (
     Window,
     choose,
     follow_up_type,
+    named_movements,
     private_input,
     safety_reply,
 )
@@ -233,7 +234,9 @@ class Report:
             k: f"[{i}]" for i, k in enumerate(self.papers(), len(self.passages) + 1)
         }
         window = self.plan.window
-        lines = [window.label() + " 的记录"]
+        lines = (
+            [] if "evidence_lookup" in self.findings else [window.label() + " 的记录"]
+        )
         if window.compare_start:
             lines.append(
                 "对照时段为 "
@@ -256,6 +259,7 @@ class Report:
             "tools": list(self.findings),
             "papers": self.papers(),
             "follow_up": self.plan.follow_up,
+            "local_only": self.plan.local,
             "signals": list(self.plan.signals),
             "nutrients": list(self.plan.nutrients),
             "baseline_measures": list(self.plan.baseline_measures),
@@ -393,7 +397,7 @@ class SuperAgent:
 
     def __init__(self, db, user, request, *, scope=None, offline=False, today=None):
         self.db, self.uid, self.request = db, user.id, request
-        self.scope, self.offline = scope, offline
+        self.scope, self.offline = scope, offline or request.local_only
         self.today = today or datetime.now(zone(request.timezone)).date()
         self.planning = getattr(request, "kind", None) == "plan"
 
@@ -414,6 +418,7 @@ class SuperAgent:
                         Item.content["measurements"].label("measurements"),
                         Item.content["comparison_fields"].label("comparison_fields"),
                         Item.content["lag_days"].as_integer().label("lag_days"),
+                        Item.content["local_only"].as_boolean().label("local_only"),
                         *(
                             Item.content[k].as_string().label(k)
                             for k in (
@@ -442,6 +447,8 @@ class SuperAgent:
             )
         except (ValueError, OverflowError):
             plan = Plan(("clarify",), Window(self.today, self.today), local=True)
+        if self.offline or (plan.follow_up and previous and previous.get("local_only")):
+            plan = replace(plan, local=True)
         if "goal" in plan.skills:
             goal = current_goal(self.db, self.uid)
             # Re-resolve derived skills on every follow-up, even if the goal changed.
@@ -473,6 +480,8 @@ class SuperAgent:
                 evidence_for=plan.evidence_for,
                 measurements=plan.measurements,
                 signals=plan.signals,
+                baseline_measures=plan.baseline_measures,
+                comparison_fields=plan.comparison_fields,
             )
             return {"report": Report(plan, run_tools(plan.tools, lookup))}
         data = load_snapshot(self.db, self.uid, plan)
@@ -482,13 +491,7 @@ class SuperAgent:
             and self.request.mode == "chat"
         ):
             names = {w["name"] for _, w in data.workouts + data.previous}
-            candidates = {n for n in names.union(LIFTS) if n in self.request.text}
-            matches = [
-                n for n in candidates if not any(n != m and n in m for m in candidates)
-            ]
-            data.focus = (
-                tuple(sorted(matches, key=self.request.text.index)) or plan.focus
-            )
+            data.focus = named_movements(self.request.text, names) or plan.focus
         findings = run_tools(plan.tools, data)
         report = Report(plan, findings, focus=data.focus)
         if not plan.local and not self.offline:
@@ -537,6 +540,7 @@ class SuperAgent:
             return self.analyze(self.route({}))["report"]
         try:
             from langgraph.graph import END, START, StateGraph
+            from langsmith import tracing_context
         except ImportError:
             # The authenticated analytics API also works in a minimal install.
             state = self.route({})
@@ -554,4 +558,7 @@ class SuperAgent:
             "analyze", self.needs_retrieval, {True: "retrieve", False: END}
         )
         graph.add_edge("retrieve", END)
-        return graph.compile().invoke({})["report"]
+        # A host-wide LangSmith setting must never export this graph's state,
+        # which can include unsanitized private records and retrieved passages.
+        with tracing_context(enabled=False, parent=False):
+            return graph.compile().invoke({})["report"]

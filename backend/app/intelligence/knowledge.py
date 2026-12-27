@@ -26,9 +26,11 @@ def terms(s):
     )
 
 
-def ingest(db, uid, title, source, pages):
+def ingest(db, uid, title, source, pages, *, local_only=False):
     pages = list(pages)
-    local_only = any(private_input(value) for value in (title, source, *pages))
+    local_only = local_only or any(
+        private_input(value) for value in (title, source, *pages)
+    )
     pieces = [
         (i, body[n : n + 1000])
         for i, body in enumerate(pages, 1)
@@ -84,6 +86,7 @@ def semantic_hits(db, uid, vector):
             return db.scalars(
                 text("""SELECT id FROM coach_items WHERE user_id=:uid AND category='chunk'
                  AND content->>'model'=:model
+                 AND COALESCE(content->>'local_only','false') <> 'true'
                  AND CASE WHEN json_typeof(embedding)='array'
                           THEN json_array_length(embedding)=:dimensions ELSE false END
                  ORDER BY embedding::text::vector <=> CAST(:v AS vector) LIMIT 10"""),
@@ -112,15 +115,27 @@ def search(db, uid, query, *, use_embedding=True):
             {"q": " | ".join(sorted(words)[:80]), "uid": uid},
         ).all()
         vector = None
-        if use_embedding and os.getenv("AI_EMBED_MODEL") and not private_input(query):
+        model = os.getenv("AI_EMBED_MODEL")
+        # No reason to send a question to a provider if there is no matching
+        # model index (empty database, local notes, or a changed provider).
+        if (
+            use_embedding
+            and model
+            and not private_input(query)
+            and db.scalar(
+                text("""SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname='vector')
+            AND EXISTS (SELECT 1 FROM coach_items WHERE user_id=:uid AND category='chunk'
+            AND content->>'model'=:model AND json_typeof(embedding)='array'
+            AND COALESCE(content->>'local_only','false') <> 'true')"""),
+                {"uid": uid, "model": model},
+            )
+        ):
             try:
                 vector = gateway.embed([query])[0]
             except Exception:  # noqa: BLE001 - the optional provider can fail independently
                 # Keyword retrieval and local analytics are still available.
                 vector = None
-        if valid_vector(vector) and db.scalar(
-            text("SELECT 1 FROM pg_extension WHERE extname='vector'")
-        ):
+        if valid_vector(vector):
             dense = semantic_hits(db, uid, vector)
             for i, key in enumerate(dense):
                 scores[key] += 1 / (61 + i)
@@ -165,6 +180,11 @@ if __name__ == "__main__":
     )
     args.add_argument("path", type=Path)
     args.add_argument("--source", required=True)
+    args.add_argument(
+        "--local-only",
+        action="store_true",
+        help="never send document text to model providers",
+    )
     opts = args.parse_args()
     with Session(get_engine()) as session:
         print(
@@ -174,5 +194,6 @@ if __name__ == "__main__":
                 opts.path.stem,
                 opts.source,
                 import_path(opts.path),
+                local_only=opts.local_only,
             )
         )

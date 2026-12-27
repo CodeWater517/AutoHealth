@@ -142,3 +142,66 @@ def test_generic_private_notes_require_explicit_reference_request(api, isolate):
 )
 def test_descriptive_words_are_not_requests_for_scores(text):
     assert safety_reply(text) is None
+
+
+def test_followup_preserves_combined_personal_baseline_and_no_unrequested_values(
+    api, isolate
+):
+    first = chat(api, "睡眠和体重对比个人基线")
+    assert set(first["baseline_measures"]) == {"体重", "睡眠时长"}
+    for text in ("再具体点", "上周呢"):
+        result = chat(api, text)
+        assert result["follow_up"]
+        assert set(result["baseline_measures"]) == {"体重", "睡眠时长"}
+        assert "静息心率" not in result["answer"]
+    assert not isolate
+
+
+@pytest.mark.parametrize(
+    ("text", "start", "end"),
+    [
+        ("近三个月步数", "2024-01-01", "2024-03-31"),
+        ("最近一个月睡眠", "2024-03-01", "2024-03-31"),
+        ("过去12个月体重", "2023-04-01", "2024-03-31"),
+        ("昨日跑步", "2024-03-30", "2024-03-30"),
+        ("昨晚睡眠", "2024-03-30", "2024-03-30"),
+        ("前晚睡了多久", "2024-03-29", "2024-03-29"),
+    ],
+)
+def test_calendar_aliases_and_rolling_months(text, start, end):
+    plan = choose(text, "chat", DAY)
+    assert (str(plan.window.start), str(plan.window.end)) == (start, end)
+
+
+def test_rolling_months_on_an_intermediate_day_and_followup(api, isolate):
+    day = date(2026, 4, 10)
+    plan = choose("最近3个月步数", "chat", day)
+    assert plan.window.start == date(2026, 1, 11)
+    assert plan.window.end == day
+    chat(api, "上个月的睡眠")
+    result = chat(api, "近两个月呢")
+    assert result["follow_up"] and result["start"] == "2024-02-01"
+    assert not isolate
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    [
+        "近零个月",
+        "近13个月",
+        "过去999个月",
+        "2024/02/03",
+        "2024-2-4",
+        "2024年4月1日",
+        "下个月",
+        "明天",
+        "下周",
+        "2024-01-03和2024-01-05",
+    ],
+)
+def test_unavailable_dates_are_clarified_instead_of_querying_another_window(
+    api, isolate, phrase
+):
+    result = chat(api, phrase + "的睡眠")
+    assert result["skill"] == "clarify" and not result["tools"]
+    assert not isolate

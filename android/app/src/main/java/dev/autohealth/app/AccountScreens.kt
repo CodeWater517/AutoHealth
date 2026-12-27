@@ -46,7 +46,7 @@ internal fun LoginScreen(state: HealthState) {
             Text(if (busy) "登录中…" else "登录")
         }
     }
-    Text("首次登录需要联网。请确认服务器地址属于你信任的服务，登录后将绑定该账号。之后可离线记录，联网后自动同步。", color = Muted)
+    Text("首次登录将绑定账号。请使用可信的服务器地址。", color = Muted)
 }
 
 @Composable
@@ -65,7 +65,7 @@ internal fun SyncSettings(state: HealthState) {
         if (state.error.isNotBlank()) Text(state.error, color = MaterialTheme.colorScheme.error)
         if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
         else Primary("立即同步", vm::sync)
-        Text("导出文件含明文健康数据，请妥善保管。导出范围仅含服务器已同步的记录。", color = Muted)
+        Text("导出文件包含已同步的明文健康数据。", color = Muted)
         TextButton(onClick = { saveFile.launch("AutoHealth-${java.time.LocalDate.now()}.json") }) {
             Text("导出服务器数据 · JSON")
         }

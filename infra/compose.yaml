@@ -51,6 +51,8 @@ services:
     environment: &api-env
       APP_ENV: production
       AI_MODEL: ${AI_MODEL:-}
+      AI_PHOTO_ENABLED: ${AI_PHOTO_ENABLED:-false}
+      AI_PHOTO_MODEL: ${AI_PHOTO_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_EMBED_MODEL: ${AI_EMBED_MODEL:-}

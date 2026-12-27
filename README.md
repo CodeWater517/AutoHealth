@@ -1,5 +1,11 @@
 # AutoHealth v1.2.0
 
+[开发进度](docs/TODO.md) · [功能一览](docs/features.html) · [实时预览](prototypes/AutoHealth-Colors.html) · [验收记录](docs/backend-validation.md)
+
+2026-12-27 · 私人后端已部署，Android 签名包已连接正式服务，硅基流动文字对话和单图识别均已启用。本轮完成 10 项，另有 4 项待实拍或真机验证。
+
+[数据输入设计与开发计划](docs/data-input.md) · [查看应用实测截图](docs/input-preview.html) · 设备自动采集，右上角「＋」快速记录，AI 教练接收自然语言和图片。
+
 个人健康、训练与饮食记录。Android 客户端采用 Compose、Room、WorkManager，单用户 API 采用 FastAPI、SQLAlchemy、Alembic 与 PostgreSQL。无需配置模型即可记录、同步、统计和导出。
 
 ## 项目结构
@@ -44,4 +50,6 @@ python3 infra/tests/config.py
 
 ## 功能边界
 
-Health Connect 在授权后按需预览并选择导入。手环、体脂秤需先由设备配套应用写入 Health Connect。称重、饮食、训练提醒受系统省电调度影响。语音输入依赖手机的语音识别服务。在线教练默认关闭，开启后请先核对供应商与数据范围。正式上线前仍需进行移动网络、真机授权、设备数据及长时间负载验收。
+私人后端已更新，Android 签名包已在专用虚拟设备上完成公网登录和同步。Mac 桌面「启动 AutoHealth.command」通过 [原生启动脚本](scripts/start-android.sh) 打开已安装的签名包。从右上角「＋」进入[饮食预设](docs/food-presets.md)、[训练预设](docs/training-presets.md)和测量。AI 教练支持文字、系统语音转写、拍照和相册。私人服务已接入硅基流动，支持文字对话与[图片识别](docs/ai.md#照片记录)。其他部署按需启用。未启用时可用本机简短指令或对照照片手填。
+
+[设备采集](docs/device-intake.md)依赖手环、手表或体脂秤配套应用写入 Health Connect。用户可授权手动预览，也可在支持后台读取的系统上单独开启自动导入。后台采集和提醒受系统省电调度影响。新版会将本机 Room 数据库升级到 v3，旧客户端无法直接降级读取。公开分发前仍需真机、实拍餐食和持续运行验证。

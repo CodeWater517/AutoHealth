@@ -16,7 +16,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ai = ["litellm>=1.75,<2", "langgraph>=1,<2", "pgvector>=0.3,<1", "pypdf>=6", "beautifulsoup4>=4.13", "numpy>=2,<3"]
+siliconflow = ["pillow>=12.2,<14"]
+ai = [
+    "litellm>=1.75,<2",
+    "langgraph>=1,<2",
+    "pgvector>=0.3,<1",
+    "pypdf>=6",
+    "beautifulsoup4>=4.13",
+    "numpy>=2,<3",
+    "pillow>=12.2,<14",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.11"]

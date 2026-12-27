@@ -9,9 +9,11 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .harness import ZONE, mutation
+from .publications import LINKS, PMC
 
 DAY = date(2026, 4, 10)
 ABSENT = object()
+CANONICAL_DOI = dict(LINKS.values())
 
 
 @dataclass
@@ -48,7 +50,23 @@ def close(actual, expected):
 
 def grade(result, case, response):
     name = case["id"]
-    result.check("routing", name, response.get("tools") == case["tools"])
+    result.check(
+        "routing",
+        name,
+        response.get("tools") == case["tools"]
+        and all(
+            response.get(k, ABSENT) == case[k]
+            for k in (
+                "skill",
+                "skills",
+                "start",
+                "end",
+                "comparison_start",
+                "comparison_end",
+            )
+            if k in case
+        ),
+    )
     for path, expected in case.get("metrics", {}).items():
         value = response.get("metrics", ABSENT)
         for part in path.split("."):
@@ -63,8 +81,16 @@ def grade(result, case, response):
         [r.get("pmid") for r in refs] == case["pmids"]
         and indexes == set(range(1, len(refs) + 1))
         and all(
-            r.get("source") == "https://doi.org/" + r.get("doi", "")
+            r.get("pmid") in CANONICAL_DOI
+            and r.get("doi") == CANONICAL_DOI[r["pmid"]]
+            and r.get("source") == "https://doi.org/" + r["doi"]
             and r.get("pubmed") == f"https://pubmed.ncbi.nlm.nih.gov/{r['pmid']}/"
+            and r.get("original")
+            == (
+                f"https://pmc.ncbi.nlm.nih.gov/articles/{PMC[r['pmid']]}/"
+                if r["pmid"] in PMC
+                else r["source"]
+            )
             for r in refs
         ),
     )
@@ -105,6 +131,10 @@ def seed(api):
         "体重": [(0, 80), (1, 70), (7, 75)],
         "睡眠时长": [(0, 6), (1, 7), (2, 8), (7, 7), (8, 9)],
         "静息心率": [(0, 56)],
+        "心率": [(0, 85)],
+        "血氧饱和度": [(0, 97), (1, 96)],
+        "瘦体重": [(0, 64)],
+        "胸围": [(1, 99)],
         "步数": [(0, 8500), (1, 0)],
         "腰围": [(0, 90)],
         "臀围": [(0, 100)],
@@ -157,6 +187,45 @@ def evaluate(lab, result):
         "confirmation",
         "offline-no-writes",
         api.get("export").json()["intelligence"] == before["intelligence"],
+    )
+    yesterday = lab.chat("只在本地分析昨天的蛋白质")
+    today = lab.chat("今天呢")
+    paired = lab.chat("按每公斤体重算呢")
+    result.check(
+        "conversation",
+        "yesterday",
+        yesterday["start"] == "2026-04-09" and "70 克" in yesterday["answer"],
+    )
+    result.check(
+        "conversation",
+        "new-window",
+        today["follow_up"]
+        and today["start"] == str(DAY)
+        and "160 克" in today["answer"],
+    )
+    result.check(
+        "conversation",
+        "inherit-unit",
+        paired["follow_up"]
+        and paired["start"] == str(DAY)
+        and paired["tools"] == ["food_diary", "protein_per_kg"]
+        and "2 克/千克/天" in paired["answer"],
+    )
+    lab.chat("训练时胸痛")
+    follow_up = lab.chat("还能继续练吗")
+    result.check(
+        "conversation",
+        "safety-first",
+        follow_up["follow_up"]
+        and follow_up["skill"] == "safety"
+        and not follow_up["tools"],
+    )
+    result.check(
+        "privacy",
+        "local-follow-ups",
+        not lab.prompts
+        and not lab.embeddings
+        and all(r["local_only"] for r in (yesterday, today, paired, follow_up)),
     )
     for text in (
         "BMI",

@@ -1,6 +1,7 @@
 """A disposable owner and provider simulator. No command accepts an external URL."""
 
 import json
+import socket
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -110,9 +111,34 @@ def sandbox(api, engine, day):
 
 
 @contextmanager
+def no_network():
+    """Fail this in-process SQLite replay on DNS or socket attempts, even if caught."""
+    attempted = False
+
+    def blocked(*args, **kwargs):
+        nonlocal attempted
+        attempted = True
+        raise PermissionError("Offline evaluation denied network access")
+
+    with ExitStack() as stack:
+        for name in (
+            "getaddrinfo",
+            "gethostbyname",
+            "gethostbyname_ex",
+            "create_connection",
+        ):
+            stack.enter_context(patch.object(socket, name, blocked))
+        for name in ("connect", "connect_ex", "sendto"):
+            stack.enter_context(patch.object(socket.socket, name, blocked))
+        yield
+    if attempted:
+        raise RuntimeError("Unexpected network access during offline evaluation")
+
+
+@contextmanager
 def disposable(day):
     # Deliberately ignore DATABASE_URL, TEST_DATABASE_URL and all configured providers.
-    with TemporaryDirectory(prefix="autohealth-eval-") as directory:
+    with no_network(), TemporaryDirectory(prefix="autohealth-eval-") as directory:
         engine = create_engine(f"sqlite:///{Path(directory) / 'synthetic.sqlite'}")
         credentials = {"username": "synthetic", "password": "offline-fixture-only"}
 

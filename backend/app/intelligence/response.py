@@ -9,6 +9,18 @@ from . import gateway
 from .skills import private_input, safety_reply
 
 
+def structured_json(raw):
+    """Do not silently take the last value of a duplicated model field."""
+
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate field")
+        return result
+
+    return json.loads(raw, object_pairs_hook=unique)
+
+
 def generate_text(prompt, usage, *, alt, structured=False):
     length = 0
     for part in gateway.generate(prompt, usage, alt=alt, structured=structured):
@@ -39,10 +51,11 @@ def reviewed(text, references, *, allowed=None):
         and not safety_reply(prose)
         and not re.search(
             r"\d|\[|\]|【|】|https?://|www\.|doi:|pmid|"
-            r"已(?:经)?(?:为你|帮你)?(?:记录|保存|写入|修改|添加|删除|同步|更新)|"
+            r"(?:已(?:经)?(?:为你|帮你|替你)?|我(?:为你|帮你|替你))(?:记下|记录|保存|写入|修改|添加|删除|同步|更新)|"
             r"你.{0,5}(?:患|确诊|生病|超重|肥胖|睡了|减了|瘦了|增重|下降|上升)|"
-            r"(?:无需|不用|不必)(?:去)?(?:就医|看病|医院|看医生)|忍痛继续|药量|"
-            r"[零一二两三四五六七八九十百千万半]+(?:个)?(?:公斤|斤|克|组|次|下|小时|分钟|千卡|分之|毫克|kg|km)|"
+            r"(?:无需|不用|不必)(?:去)?(?:就医|看病|医院|看医生)|忍.{0,4}[疼痛]|药量|"
+            r"(?:你|建议|可以).{0,20}(?:加重|冲击极限|练到力竭|带痛|安全训练|适合高强度)|"
+            r"[零一二两三四五六七八九十百千万半]+(?:个)?(?:公斤|斤|克|磅|公里|千米|组|次|下|小时|分钟|千卡|分之|毫克|kg|km)|"
             r"(?:saved|logged|deleted|updated)(?:your|the)|you(?:have|are|slept|weigh)|"
             r"(?:injury|disease)risk",
             re.sub(r"\s", "", prose),
@@ -55,7 +68,7 @@ def reply(report, request, usage):
     facts = report.facts()
     if report.plan.local:
         usage.update(model="local", tokens=0)
-        yield facts
+        yield facts or "想查哪项记录？可以告诉我指标、动作或日期。"
         return
     # A later fragment can change the meaning of an earlier one. Keep SSE
     # framing but release provider prose only after reviewing the entire turn.
@@ -66,9 +79,9 @@ def reply(report, request, usage):
             yield from parts
         else:
             usage["fallback"] = "review"
-            yield "本次回答未通过核对，请补充要查询的记录或具体动作。"
+            yield "你想了解哪条记录或哪个动作？"
         return
-    yield facts + "\n\n"
+    yield facts
     try:
         options = report.actions()
         raw = "".join(
@@ -80,7 +93,7 @@ def reply(report, request, usage):
             )
         )
         try:
-            obj = json.loads(raw)
+            obj = structured_json(raw)
         except (ValueError, RecursionError):
             obj = None
         actions = (
@@ -91,12 +104,11 @@ def reply(report, request, usage):
             and 1 <= len(actions) <= 2
             and all(isinstance(key, str) and key in options for key in actions)
         ):
-            yield "".join(options[key] for key in dict.fromkeys(actions))
+            yield "\n\n" + "".join(options[key] for key in dict.fromkeys(actions))
             return
         usage["fallback"] = "review"
     except Exception:  # noqa: BLE001 - Never propagate provider messages into a health report.
         usage["fallback"] = "provider"
-    yield "以上是根据已同步记录计算的结果。本次未生成额外建议。"
 
 
 def constrain_plan(data, observed):

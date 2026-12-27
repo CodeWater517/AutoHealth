@@ -146,3 +146,61 @@ def test_pgvector_corrupt_query_falls_back_to_keywords_without_aborting_db(
         hits = knowledge.search(db, 1, "卧推")
         assert [h["title"] for h in hits] == ["卧推"]
         assert db.get(Item, "missing") is None
+
+
+def test_graph_explicitly_disables_inherited_trace_collection(api, monkeypatch):
+    pytest.importorskip("langgraph.graph")
+    from langgraph.graph.state import CompiledStateGraph
+    from langsmith import tracing_context
+    from langsmith.run_helpers import get_tracing_context
+
+    seen = []
+    invoke = CompiledStateGraph.invoke
+
+    def guarded_invoke(graph, *args, **kwargs):
+        # Check before any graph callbacks could create a real tracing client.
+        assert get_tracing_context()["enabled"] is False
+        return invoke(graph, *args, **kwargs)
+
+    monkeypatch.setattr(CompiledStateGraph, "invoke", guarded_invoke)
+    route = workflow.SuperAgent.route
+
+    def capture(agent, state):
+        seen.append(get_tracing_context()["enabled"])
+        return route(agent, state)
+
+    monkeypatch.setattr(workflow.SuperAgent, "route", capture)
+    monkeypatch.setattr(
+        gateway, "generate", lambda *a, **kw: iter(['{"actions":["check_diary"]}'])
+    )
+    # Parent tracing is local, never a real collector.
+    with tracing_context(enabled="local"):
+        answer = chat(api, "最近蛋白质")
+        assert get_tracing_context()["enabled"] == "local"
+    assert answer["tools"] == ["food_diary"] and seen == [False]
+
+
+@pytest.mark.parametrize("kind", ["empty", "local", "different-embedding-model"])
+def test_postgres_does_not_embed_if_there_are_no_compatible_searchable_vectors(
+    api, engine, monkeypatch, isolated, kind
+):
+    if engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL semantic retrieval")
+    if kind != "empty":
+        if kind == "different-embedding-model":
+            monkeypatch.setenv("AI_EMBED_MODEL", "old/model")
+        doc = {
+            "title": "笔记",
+            "source": "本机",
+            "content": "握距提示",
+            "local_only": kind == "local",
+        }
+        assert api.post("ai/knowledge", json=doc).is_success
+        monkeypatch.setenv("AI_EMBED_MODEL", "synthetic")
+    isolated.clear()
+    monkeypatch.setattr(gateway, "generate", lambda *a, **kwargs: iter(["注意动作。"]))
+    result = chat(api, "请参考笔记，握距怎么选")
+    assert result["answer"] == "注意动作。"
+    assert not isolated
+    if kind != "empty":
+        assert result["references"][0]["title"] == "笔记"
