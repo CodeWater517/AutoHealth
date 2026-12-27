@@ -12,7 +12,7 @@ from .auth import DB
 production = os.getenv("APP_ENV") == "production"
 app = FastAPI(
     title="AutoHealth",
-    version="1.2.0",
+    version="0.1.2",
     openapi_url=None if production else "/openapi.json",
     redoc_url=None,
 )

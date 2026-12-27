@@ -22,6 +22,8 @@ val LocalHealth = staticCompositionLocalOf<HealthViewModel> { error("缺少健�
 
 data class HealthState(
     val loaded: Boolean = false,
+    val trial: Boolean = false,
+    val onboarding: Boolean = false,
     val loggedIn: Boolean = false,
     val origin: String = "",
     val username: String = "",
@@ -38,6 +40,27 @@ data class HealthState(
     val syncing: Boolean = false,
     val error: String = ""
 )
+
+private fun projectState(account: Account, rows: List<StoredRecord>, checkpoint: Checkpoint? = null,
+                         running: Boolean = false, syncError: String = "", trial: Boolean = false): HealthState {
+    val state = HealthState(loaded = true, loggedIn = account.loggedIn, origin = account.origin, username = account.user,
+        trial = trial, onboarding = account.onboarding)
+    if (!account.loggedIn) return state
+    val records = rows.filterNot { it.deleted }
+    fun singleton(id: String) = records.firstOrNull { it.id == id }?.let { JSONObject(it.data) } ?: JSONObject()
+    val profile = singleton(PROFILE_ID)
+    val goal = singleton(GOAL_ID)
+    val entries = records.filter { row -> Kind.entries.any { it.wireName == row.kind } }
+        .map { readEntry(it.id, it.kind, JSONObject(it.data)) }.sortedByDescending { it.date }
+    return state.copy(records = records, entries = entries,
+        deletedIds = rows.filter { it.deleted }.map { it.id }.toSet(),
+        rejected = rows.filter { it.rejected },
+        profile = profileKeys.associateWith { profile.optString(it, "") },
+        goal = goal.optString("goal", ""),
+        adoptedGoal = if (goal.isNull("adopted_goal")) null else goal.getString("adopted_goal"),
+        pending = rows.count { it.dirty }, conflicts = rows.filter { it.remoteData != null },
+        syncedAt = checkpoint?.syncedAt ?: 0, syncing = running, error = syncError)
+}
 
 internal class HealthRepository private constructor(app: Context) {
     companion object {
@@ -61,22 +84,7 @@ internal class HealthRepository private constructor(app: Context) {
     val state = combine(api.account.distinctUntilChanged(), dao.observe(), dao.clock(), syncing,
         preferences.data.map { it[error].orEmpty() }.distinctUntilChanged()) {
             account, rows, checkpoint, running, syncError ->
-        val state = HealthState(loaded = true, loggedIn = account.loggedIn, origin = account.origin, username = account.user)
-        if (!account.loggedIn) return@combine state
-        val records = rows.filterNot { it.deleted }
-        fun singleton(id: String) = records.firstOrNull { it.id == id }?.let { JSONObject(it.data) } ?: JSONObject()
-        val profile = singleton(PROFILE_ID)
-        val goal = singleton(GOAL_ID)
-        val entries = records.filter { row -> Kind.entries.any { it.wireName == row.kind } }
-            .map { readEntry(it.id, it.kind, JSONObject(it.data)) }.sortedByDescending { it.date }
-        state.copy(records = records, entries = entries,
-            deletedIds = rows.filter { it.deleted }.map { it.id }.toSet(),
-            rejected = rows.filter { it.rejected },
-            profile = profileKeys.associateWith { profile.optString(it, "") },
-            goal = goal.optString("goal", ""),
-            adoptedGoal = if (goal.isNull("adopted_goal")) null else goal.getString("adopted_goal"),
-            pending = rows.count { it.dirty }, conflicts = rows.filter { it.remoteData != null },
-            syncedAt = checkpoint?.syncedAt ?: 0, syncing = running, error = syncError)
+        projectState(account, rows, checkpoint, running, syncError)
     }.flowOn(Dispatchers.Default)
 
     fun schedule() {
@@ -150,16 +158,26 @@ class HealthSyncWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 }
 
-class HealthViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = HealthRepository.get(app)
+class HealthViewModel @JvmOverloads constructor(app: Application, private val trialDb: HealthDatabase? = null) : AndroidViewModel(app) {
+    val trial = trialDb != null
+    private val repo by lazy {
+        check(!trial)
+        HealthRepository.get(app)
+    }
+    private val dao = trialDb?.dao() ?: repo.dao
+    private val trialSetup = MutableStateFlow(true)
     internal val devices get() = repo.devices
-    val state = repo.state.stateIn(viewModelScope, SharingStarted.Eagerly, HealthState())
+    private val sessions = if (trial) combine(dao.observe(), trialSetup) { rows, setup ->
+        projectState(Account(user = "测试账号", loggedIn = true, onboarding = setup), rows, trial = true)
+    } else repo.state
+    val state = sessions.stateIn(viewModelScope, SharingStarted.Eagerly, HealthState())
+    override fun onCleared() { trialDb?.close() }
     val message = MutableStateFlow("")
     val busy = MutableStateFlow(false)
 
     init {
-        viewModelScope.launch {
-            repo.api.account.distinctUntilChanged().collect {
+        if (!trial) viewModelScope.launch {
+            repo.api.account.map { it.copy(onboarding = false) }.distinctUntilChanged().collect {
                 if (it.loggedIn) {
                     repo.schedule()
                     repo.devices.restore()
@@ -168,23 +186,45 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun login(server: String, user: String, password: String) {
+    fun login(server: String, user: String, password: String, invitation: String? = null) {
         if (busy.value) return
         busy.value = true
         message.value = ""
         viewModelScope.launch {
             try {
-                repo.api.login(server, user.trim(), password)
+                repo.api.login(server, user.trim(), password, invitation)
             } catch (e: ApiError) {
                 message.value = when (e.code) {
-                    401 -> "用户名或密码不正确"
+                    401 -> "账号或密码不正确"
+                    403 -> "邀请码无效或已过期，请联系管理员"
+                    409 -> "该手机号已注册，请直接登录"
+                    422 -> "请检查手机号、密码和邀请码"
                     429 -> "登录过于频繁，请稍后再试"
-                    else -> "登录失败（${e.code}）"
+                    else -> "请求失败（${e.code}）"
                 }
             } catch (_: IllegalArgumentException) {
                 message.value = "请填写 HTTPS 服务器地址，不含路径"
             } catch (_: Exception) {
-                message.value = "无法登录，请检查网络、证书和服务器地址"
+                message.value = if (invitation == null) "无法登录，请检查网络和服务器地址" else "未能确认注册结果，请检查网络后尝试登录"
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    fun finishSetup(name: String = "", height: String = "", weight: Double? = null, goal: String = "") {
+        if (!busy.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                dao.createProfile(name.trim(), height, weight, goal)
+                if (trial) trialSetup.value = false else {
+                    repo.api.finishSetup()
+                    repo.sync()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message.value = "未能完成设置，请重试"
             } finally {
                 busy.value = false
             }
@@ -197,7 +237,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun sync() = repo.sync()
+    fun sync() { if (!trial) repo.sync() }
     suspend fun request(path: String, data: JSONObject? = null): JSONObject = repo.api.request(path, data)
     suspend fun stream(path: String, data: JSONObject, onDelta: (String) -> Unit): JSONObject =
         repo.api.stream(path, data, onDelta)
@@ -206,7 +246,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 block()
-                repo.sync()
+                sync()
                 after()
             } catch (e: CancellationException) {
                 throw e
@@ -220,20 +260,20 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save(id: String, kind: String, data: JSONObject) {
         val json = data.toString()
-        write { repo.dao.edit(id, kind, json, false) }
+        write { dao.edit(id, kind, json, false) }
     }
 
     fun saveEntry(entry: Entry) = save(entry.id, entry.kind.wireName, entry.toData())
     fun saveDraft(id: String, kind: String, data: JSONObject, expectedVersion: Long) {
         val json = data.toString()
-        write { repo.dao.editDraft(id, kind, json, false, expectedVersion) }
+        write { dao.editDraft(id, kind, json, false, expectedVersion) }
     }
     fun persistEntry(entry: Entry, version: Long, original: Entry?, after: () -> Unit) = write(after) {
-        repo.dao.editDraft(entry.id, entry.kind.wireName, entry.toData().toString(), false, version, original)
+        dao.editDraft(entry.id, entry.kind.wireName, entry.toData().toString(), false, version, original)
     }
-    fun delete(id: String) = write { repo.dao.edit(id, null, "{}", true) }
-    fun deleteDraft(id: String, version: Long) = write { repo.dao.editDraft(id, null, "{}", true, version) }
-    fun resolve(row: StoredRecord, keepLocal: Boolean) = write { repo.dao.resolve(row, keepLocal) }
+    fun delete(id: String) = write { dao.edit(id, null, "{}", true) }
+    fun deleteDraft(id: String, version: Long) = write { dao.editDraft(id, null, "{}", true, version) }
+    fun resolve(row: StoredRecord, keepLocal: Boolean) = write { dao.resolve(row, keepLocal) }
     fun saveGoal(goal: String, adopted: String?, version: Long) = saveDraft(GOAL_ID, "goal",
         JSONObject().put("goal", goal).put("adopted_goal", adopted ?: JSONObject.NULL), version)
 

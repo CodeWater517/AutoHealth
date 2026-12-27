@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import org.json.JSONObject
 
 private val mealOptions = listOf("", "早餐", "午餐", "晚餐", "加餐")
 private val macroLabels = mapOf("protein" to "蛋白质", "carbs" to "碳水化合物", "fat" to "脂肪")
@@ -66,7 +67,7 @@ internal class RecordDraft(values: Map<String, String>) {
             Kind.Health -> result.copy(name = initial?.takeIf { it.measure == this["measure"] }?.name ?: this["measure"],
                 measure = this["measure"], amount = number("amount"), measuredTime = parseMeasurementTime(this["measuredTime"]),
                 source = initial?.source?.ifBlank { "手动记录" } ?: "手动记录")
-            Kind.Food -> result.copy(meal = this["meal"], amount = number("amount"), source = foodSource(),
+            Kind.Food -> result.copy(foodDetail = currentFoodDetail(), meal = this["meal"], amount = number("amount"), source = foodSource(),
                 protein = number("protein"), carbs = number("carbs"), fat = number("fat"))
             Kind.Training -> if (cardio) {
                 val imported = initial?.takeIf { it.isCardio && it.name == result.name }
@@ -103,7 +104,7 @@ internal class RecordDraft(values: Map<String, String>) {
             "date" to (entry?.date ?: date).toString(), "notes" to entry?.notes.orEmpty(),
             "measuredTime" to entry?.measuredTime?.format(measurementTimeFormat).orEmpty(),
             "meal" to entry?.meal.orEmpty(), "measure" to (entry?.measure ?: "体重"),
-            "foodSource" to entry?.source.orEmpty(),
+            "foodSource" to entry?.source.orEmpty(), "foodDetail" to entry?.foodDetail.orEmpty(),
             "amount" to entry?.amount.editable(),
             "sets" to entry?.takeIf { it.setDetails.isEmpty() }?.sets?.toString().orEmpty(),
             "reps" to entry?.reps?.toString().orEmpty(), "rpe" to entry?.rpe.editable(),
@@ -410,10 +411,29 @@ fun EntryDetail(entry: Entry, showDate: Boolean = true) {
                 add("餐次" to entry.meal.ifBlank { "未记录" })
                 add("餐食" to entry.name)
                 if (entry.source.isNotBlank() && entry.source != "手动记录") add("来源" to entry.source)
-                add("热量" to entry.valueLabel)
-                entry.protein?.let { add("蛋白质" to it.withUnit("g")) }
-                entry.carbs?.let { add("碳水化合物" to it.withUnit("g")) }
-                entry.fat?.let { add("脂肪" to it.withUnit("g")) }
+                val detail = entry.foodDetail?.let { JSONObject(it) }
+                val ranges = detail?.takeUnless { it.optBoolean("manualTotals") }?.optJSONObject("ranges")
+                if (detail != null) add("餐食明细" to detail.detailStatus())
+                if (ranges != null) {
+                    add("热量" to "${ranges.getJSONArray("amount").span()} kcal")
+                    macroLabels.forEach { (key, label) -> add(label to "${ranges.getJSONArray(key).span()} g") }
+                    add("统计参考" to entry.valueLabel)
+                } else {
+                    add("热量" to entry.valueLabel)
+                    entry.protein?.let { add("蛋白质" to it.withUnit("g")) }
+                    entry.carbs?.let { add("碳水化合物" to it.withUnit("g")) }
+                    entry.fat?.let { add("脂肪" to it.withUnit("g")) }
+                }
+                detail?.optJSONArray("items")?.let { items ->
+                    for (i in 0 until items.length()) {
+                        val item = items.getJSONObject(i)
+                        val mass = item.optJSONArray("grams")
+                        val unit = if (item.optString("portion").endsWith("ml")) "ml" else "g"
+                        val weight = if (mass == null) "" else " · ${mass.span()} $unit"
+                        val missing = if (item.has("foodId")) "" else " · 未匹配"
+                        add(item.getString("name") to (basisLabel(item.getString("basis")) + weight + missing))
+                    }
+                }
             }
         }
         if (entry.notes.isNotBlank()) add("备注" to entry.notes)

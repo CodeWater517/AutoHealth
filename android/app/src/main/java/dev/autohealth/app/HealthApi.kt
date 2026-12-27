@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -82,7 +83,7 @@ private object TokenCipher {
 
 internal val Context.healthPreferences by preferencesDataStore(name = "health")
 internal class ApiError(val code: Int, val historyChanged: Boolean = false) : IOException("HTTP $code")
-internal data class Account(val origin: String = "", val user: String = "", val loggedIn: Boolean = false)
+internal data class Account(val origin: String = "", val user: String = "", val loggedIn: Boolean = false, val onboarding: Boolean = false)
 
 internal class HealthApi(context: Context) {
     private val preferences = context.healthPreferences
@@ -90,7 +91,11 @@ internal class HealthApi(context: Context) {
     private val username = stringPreferencesKey("username")
     private val encrypted = stringPreferencesKey("session")
     private val lock = Mutex()
-    val account = preferences.data.map { Account(it[host].orEmpty(), it[username].orEmpty(), it[encrypted] != null) }
+    private val onboarding = booleanPreferencesKey("onboarding")
+    val account = preferences.data.map {
+        Account(it[host].orEmpty(), it[username].orEmpty(), it[encrypted] != null, it[onboarding] == true)
+    }
+    suspend fun finishSetup() { preferences.edit { it.remove(onboarding) } }
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .readTimeout(90, TimeUnit.SECONDS).build()
     private val retrofit = Retrofit.Builder().baseUrl("https://localhost/").client(http).build().create(Endpoints::class.java)
@@ -114,17 +119,25 @@ internal class HealthApi(context: Context) {
         val tokens = retrofit.post("$origin/api/v1/auth/$action", null, credentials.body()).checked().use { JSONObject(it.string()) }
         require(tokens.getString("access_token").isNotBlank() && tokens.getString("refresh_token").isNotBlank())
         val cipher = TokenCipher.encrypt(tokens, origin)
-        preferences.edit { it[host] = origin; it[username] = user; it[encrypted] = cipher }
+        preferences.edit {
+            it[host] = origin
+            it[username] = user
+            it[encrypted] = cipher
+            if (action == "register") it[onboarding] = true
+        }
         return tokens
     }
 
-    suspend fun login(server: String, user: String, password: String) = withContext(Dispatchers.IO) {
+    suspend fun login(server: String, user: String, password: String, invitation: String? = null) = withContext(Dispatchers.IO) {
         lock.withLock {
             val origin = normalizeOrigin(server)
             val old = account.first()
             // This single-user database stays bound to its original server even after logout.
             require(old.origin.isBlank() || old.origin == origin && old.user == user)
-            authorize(origin, user, "login", JSONObject().put("username", user).put("password", password))
+            require(invitation == null || old.origin.isBlank())
+            val credentials = JSONObject().put("username", user).put("password", password)
+            if (invitation != null) credentials.put("invitation", invitation)
+            authorize(origin, user, if (invitation == null) "login" else "register", credentials)
             Unit
         }
     }

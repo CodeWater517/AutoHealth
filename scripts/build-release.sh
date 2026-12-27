@@ -14,6 +14,9 @@ fi
     echo "Provide the absolute path to an existing keystore" >&2
     exit 1
 }
+if [[ -z ${AUTOHEALTH_ORIGIN:-} && -f .secrets/server-origin ]]; then
+    export AUTOHEALTH_ORIGIN="$(cat .secrets/server-origin)"
+fi
 cd android
 ./gradlew testDebugUnitTest lintRelease assembleRelease
 echo "Signed APK: $PWD/app/build/outputs/apk/release/app-release.apk"

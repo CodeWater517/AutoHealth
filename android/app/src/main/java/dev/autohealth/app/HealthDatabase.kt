@@ -100,6 +100,22 @@ abstract class HealthDao {
     @Query("SELECT * FROM StoredRecord WHERE kind IN ('health','workout') AND NOT deleted AND (data LIKE :startMonth OR data LIKE :endMonth)")
     abstract suspend fun devicePeers(startMonth: String, endMonth: String): List<StoredRecord>
 
+    // Never replace records that arrived on another device during onboarding.
+    @Transaction
+    open suspend fun createProfile(name: String, height: String, weight: Double?, goal: String) {
+        if ((name.isNotEmpty() || height.isNotEmpty()) && read(PROFILE_ID) == null) {
+            val data = JSONObject(profileKeys.associateWith { "" }).put("name", name).put("height_cm", height)
+            edit(PROFILE_ID, "profile", data.toString(), false)
+        }
+        if (goal.isNotEmpty() && read(GOAL_ID) == null) {
+            edit(GOAL_ID, "goal", JSONObject().put("goal", goal).toString(), false)
+        }
+        if (weight != null) {
+            val entry = Entry(kind = Kind.Health, name = "体重", date = java.time.LocalDate.now(), amount = weight)
+            edit(entry.id, entry.kind.wireName, entry.toData().toString(), false)
+        }
+    }
+
     @Transaction
     open suspend fun edit(id: String, kind: String?, data: String, deleted: Boolean) {
         val old = read(id)

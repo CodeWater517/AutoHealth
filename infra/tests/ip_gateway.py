@@ -17,7 +17,7 @@ def docker(*args):
 def test_gateway(directory):
     network = "ah-ip-test-" + uuid.uuid4().hex[:12]
     caddy = os.environ.get("CADDY_IMAGE", "caddy:2-alpine")
-    api = os.environ.get("TEST_API_IMAGE", "autohealth-api:v1.2.0")
+    api = os.environ.get("TEST_API_IMAGE", "autohealth-api:v0.1.2")
     source = (Path(__file__).resolve().parents[1] / "Caddyfile.ip").read_text()
     config = directory / "Caddyfile"
     config.write_text(source[:source.index("\ttls {")] + "\ttls internal\n" + source[source.index("\theader {"):])

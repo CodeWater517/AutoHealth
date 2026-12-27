@@ -18,8 +18,11 @@ android {
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 7
-        versionName = "1.2.0"
+        versionCode = 11
+        val origin = providers.environmentVariable("AUTOHEALTH_ORIGIN").orNull.orEmpty()
+        require(origin.isEmpty() || origin.matches(Regex("https://[a-zA-Z0-9.-]+(:[0-9]+)?")))
+        buildConfigField("String", "DEFAULT_ORIGIN", "\"$origin\"")
+        versionName = "0.1.2"
     }
     val releaseStore = System.getenv("AUTOHEALTH_KEYSTORE")
     if (releaseStore != null) {
@@ -34,7 +37,7 @@ android {
         debug { applicationIdSuffix = ".debug" }
         release { if (releaseStore != null) signingConfig = signingConfigs.getByName("personal") }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {

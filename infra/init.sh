@@ -16,6 +16,6 @@ INSTALL_AI=false
 AI_PHOTO_ENABLED=false
 AI_PHOTO_MODEL=
 ENABLE_WORKER=false
-RELEASE=v1.2
+RELEASE=v0.1.2
 CONFIG
 echo "Created protected configuration. Keep an offline copy."

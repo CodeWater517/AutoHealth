@@ -7,6 +7,12 @@ internal const val FOOD_SOURCE = "食物库估算"
 internal const val MAX_MEAL_NAME = 200
 private val quantityPattern = Regex("""(?:[0-9]{1,5}(?:\.[0-9]{0,2})?|\.[0-9]{1,2})""")
 
+internal fun parseFoodQuantity(input: String): BigDecimal? {
+    val text = input.trim().replace(',', '.')
+    return text.takeIf { quantityPattern.matches(it) }?.toBigDecimal()
+        ?.takeIf { it.signum() > 0 && it <= 10000.toBigDecimal() }
+}
+
 internal data class FoodPortion(
     val food: FoodPreset,
     val quantity: BigDecimal = BigDecimal.ONE,
@@ -19,9 +25,8 @@ internal data class FoodPortion(
 
     companion object {
         fun parse(food: FoodPreset, input: String, metric: Boolean): FoodPortion? {
-            val text = input.trim().replace(',', '.')
-            if (!quantityPattern.matches(text)) return null
-            return FoodPortion(food, text.toBigDecimal(), metric).takeIf { it.valid }
+            val quantity = parseFoodQuantity(input) ?: return null
+            return FoodPortion(food, quantity, metric).takeIf { it.valid }
         }
     }
 }
@@ -44,7 +49,7 @@ internal fun parsePortions(name: String): List<FoodPortion> {
 
 internal data class MealFill(
     val name: String, val kcal: Double?, val protein: Double?, val carbs: Double?, val fat: Double?,
-    val source: String, val meal: String = ""
+    val source: String, val meal: String = "", val foodDetail: String? = null
 ) {
     val fields get() = mapOf(
         "name" to name, "amount" to kcal?.let(::fmt).orEmpty(), "protein" to protein?.let(::fmt).orEmpty(),
@@ -52,7 +57,7 @@ internal data class MealFill(
     )
 }
 
-internal fun Entry.asMealFill() = MealFill(name, amount, protein, carbs, fat, source, meal)
+internal fun Entry.asMealFill() = MealFill(name, amount, protein, carbs, fat, source, meal, foodDetail)
 
 internal fun List<FoodPortion>.estimate(): MealFill {
     require(isNotEmpty() && all { it.valid })
@@ -84,6 +89,7 @@ internal fun RecordDraft.wouldReplaceMeal(fill: MealFill): Boolean {
 internal fun RecordDraft.applyMeal(fill: MealFill) {
     fill.fields.forEach { (key, value) -> update(key, value) }
     update("foodSource", fill.source)
+    update("foodDetail", fill.foodDetail.orEmpty())
     if (this["meal"].isBlank()) update("meal", fill.meal)
 }
 

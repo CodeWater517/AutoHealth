@@ -146,7 +146,15 @@ private fun Entry.withExtraPortion(input: String): Entry? {
     if (units != food.unit && units != food.metric) return null
     val portion = FoodPortion.parse(food, if (quantity == "半") "0.5" else quantity, units == food.metric) ?: return null
     val previous = parsePortions(name)
-    if (previous.isEmpty() || previous.estimate().copy(meal = meal) != asMealFill()) return null
+    if (previous.isEmpty() || previous.estimate().copy(meal = meal) != asMealFill().copy(foodDetail = null)) return null
+    if (foodDetail != null) {
+        val rows = restoreRows(org.json.JSONObject(foodDetail).getJSONArray("items").toString())
+        val extra = PhotoFood(food.name, portion.grams, portion, null, null, basis = ADJUSTED)
+        val updated = (rows + extra).reviewedMeal() ?: return null
+        if (updated.kcal == null) return null
+        return copy(name = updated.name, amount = updated.kcal, protein = updated.protein,
+            carbs = updated.carbs, fat = updated.fat, foodDetail = updated.foodDetail)
+    }
     val existing = previous.firstOrNull { it.food == food }
     val portions = if (existing == null) previous + portion else {
         val total = if (existing.metric == portion.metric) existing.copy(quantity = existing.quantity + portion.quantity)

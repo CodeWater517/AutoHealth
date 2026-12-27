@@ -165,10 +165,105 @@ class Workout(Entry):
         return self
 
 
+# Triples always use [lower, reference, upper]. They are immutable snapshots
+# embedded in a single nutrition record, never independent diary entries.
+Estimate = Annotated[list[Value], Field(min_length=3, max_length=3)]
+
+
+class NutrientRanges(Strict):
+    amount: Estimate
+    protein: Estimate
+    carbs: Estimate
+    fat: Estimate
+
+    @field_validator("*")
+    @classmethod
+    def ordered(cls, values):
+        if not values[0] <= values[1] <= values[2]:
+            raise ValueError("Invalid nutrient bounds")
+        return values
+
+
+class MealItem(Strict):
+    name: Annotated[str, Field(min_length=1, max_length=64, pattern=r"\S")]
+    foodId: Annotated[str, Field(pattern=r"^[A-Z0-9]{1,20}$")] | None = None
+    portion: Annotated[str, Field(min_length=1, max_length=96)] | None = None
+    originalName: Annotated[str, Field(min_length=1, max_length=32)] | None = None
+    originalGrams: Annotated[float, Field(gt=0, le=10000)] | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    basis: Literal["photo", "adjusted", "weighed", "unknown"]
+    grams: Estimate | None = None
+    ranges: NutrientRanges | None = None
+
+    @model_validator(mode="after")
+    def check_item(self):
+        matched = self.foodId is not None
+        if matched != (self.ranges is not None) or matched != (
+            self.portion is not None
+        ):
+            raise ValueError("Missing food match")
+        if (self.grams is None) != (self.basis == "unknown"):
+            raise ValueError("Missing weight")
+        if self.grams is None:
+            if matched:
+                raise ValueError("Cannot calculate an unknown portion")
+            return self
+        lo, ref, hi = self.grams
+        if not 0 < lo <= ref <= hi <= 10000:
+            raise ValueError("Invalid weight")
+        if self.basis == "photo" and self.originalGrams != ref:
+            raise ValueError("Changed photo weight")
+        if self.basis == "weighed" and lo != hi:
+            raise ValueError("Weighed mass must be fixed")
+        if self.ranges:
+            for values in self.ranges.model_dump().values():
+                if lo == hi and values[0] != values[2]:
+                    raise ValueError("Fixed portion has inconsistent nutrients")
+        return self
+
+
+class FoodDetail(Strict):
+    v: Literal[1]
+    items: list[MealItem] = Field(min_length=1, max_length=32)
+    complete: bool
+    manualTotals: bool
+    ranges: NutrientRanges | None = None
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        matched = [item.ranges for item in self.items if item.ranges is not None]
+        if self.complete != (len(matched) == len(self.items)):
+            raise ValueError("Incorrect completeness")
+        if self.complete != (self.ranges is not None):
+            raise ValueError("Partial meals have no whole-meal range")
+        if self.ranges:
+            # Each item and the unrounded sum round separately to tenths.
+            tolerance = (len(matched) + 1) * 0.05 + 1e-8
+            for key, totals in self.ranges.model_dump().items():
+                for i, total in enumerate(totals):
+                    if (
+                        abs(total - sum(getattr(row, key)[i] for row in matched))
+                        > tolerance
+                    ):
+                        raise ValueError("Inconsistent meal sum")
+        return self
+
+
 class Nutrition(Entry):
     protein: Value | None = None
     carbs: Value | None = None
     fat: Value | None = None
+    foodDetail: FoodDetail | None = None
+
+    @model_validator(mode="after")
+    def check_reference(self):
+        detail = self.foodDetail
+        if detail and not detail.manualTotals:
+            for key in ("amount", "protein", "carbs", "fat"):
+                expected = getattr(detail.ranges, key)[1] if detail.ranges else None
+                if getattr(self, key) != expected:
+                    raise ValueError("Meal reference does not match detail")
+        return self
 
 
 class Profile(Strict):

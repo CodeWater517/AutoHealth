@@ -96,4 +96,4 @@ Caddy 通过 TLS-ALPN-01 验证 IP，申请并自动续期短期证书。保留�
 
 执行 `bash ip-https.sh stop` 可单独移除 IP 入口并保留证书卷。停用时还需撤销相应安全组规则。原有 deploy.sh internal 不管理这个独立入口。要更新 API，可先停止 IP 入口，按原流程更新，再启动 IP 入口。
 
-从仓库根目录运行 `python3 infra/tests/ip_gateway.py` 验证本机模拟上传和重试。测试使用临时 CA、独立数据库及回环端口。默认读取本机镜像 autohealth-api:v1.2.0 和 caddy:2-alpine，可用 TEST_API_IMAGE 和 CADDY_IMAGE 指定。测试不会联系生产数据库或申请公网证书。
+从仓库根目录运行 `python3 infra/tests/ip_gateway.py` 验证本机模拟上传和重试。测试使用临时 CA、独立数据库及回环端口。默认读取本机镜像 autohealth-api:v0.1.2 和 caddy:2-alpine，可用 TEST_API_IMAGE 和 CADDY_IMAGE 指定。测试不会联系生产数据库或申请公网证书。

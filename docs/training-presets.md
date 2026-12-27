@@ -32,7 +32,7 @@ AutoHealth 以单个动作为一条训练记录。用户在「＋ → 记录训�
 
 ## 兼容性与验收
 
-沿用 [v1.2 同步协议](v1.2.md) 的 `workout`、`sessionId` 和 `setDetails`。别名、分组、候选模板、未完成组和勾选状态都只在本机使用。动作库不改变设备写入能力，设备没有提供的动作及重量仍需用户补充。
+沿用 [v0.1.2 同步协议](v0.1.2.md) 的 `workout`、`sessionId` 和 `setDetails`。别名、分组、候选模板、未完成组和勾选状态都只在本机使用。动作库不改变设备写入能力，设备没有提供的动作及重量仍需用户补充。
 
 [动作目录与搜索](../android/app/src/main/java/dev/autohealth/app/TrainingPresets.kt) · [选择与复用](../android/app/src/main/java/dev/autohealth/app/TrainingPicker.kt) · [逐组编辑](../android/app/src/main/java/dev/autohealth/app/TrainingSets.kt) · [回归测试](../android/app/src/test/java/dev/autohealth/app/TrainingPresetsTest.kt)
 

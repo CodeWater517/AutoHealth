@@ -159,3 +159,61 @@ def test_mismatched_target_and_failed_provider(api, photo, monkeypatch):
         lambda *a, **kw: iter(['{"kind":"nutrition","name":"沙拉"}']),
     )
     assert api.post("ai/photo", json=photo | {"kind": "health"}).status_code == 422
+
+
+FOOD = {"name": "米饭", "grams": 120.5, "confidence": "high"}
+
+
+@pytest.mark.parametrize("kind", ["nutrition", "auto"])
+def test_plate_is_preview_only(api, photo, monkeypatch, kind):
+    foods = [FOOD, dict(FOOD, name="番茄炒蛋", grams=None, confidence="low")]
+
+    def fake(messages, *_a, **_kw):
+        assert "foods" in messages[0]["text"]
+        yield dumps({"kind": "nutrition", "meal": "午餐", "foods": foods})
+
+    monkeypatch.setattr(gateway, "generate", fake)
+    assert api.get("ai/status").json()["photo_items"]
+    result = api.post("ai/photo", json=photo | {"itemize": True, "kind": kind})
+    assert result.status_code == 200
+    item = result.json()
+    assert item["foods"] == foods
+    assert item["data"]["name"] == "米饭、番茄炒蛋"
+    assert item["data"]["meal"] == "午餐"
+    assert "amount" not in item["data"] and "protein" not in item["data"]
+    assert "番茄炒蛋" not in dumps(api.get("ai/history").json(), ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"foods": []},
+        {"foods": [FOOD] * 17},
+        {"foods": [dict(FOOD, grams=0)]},
+        {"foods": [dict(FOOD, grams=1.111)]},
+        {"foods": [dict(FOOD, grams=10001)]},
+        {"foods": [dict(FOOD, grams=True)]},
+        {"foods": [dict(FOOD, grams="100")]},
+        {"foods": [dict(FOOD, confidence="maybe")]},
+        {"foods": [dict(FOOD, name="已保存")]},
+        {"foods": [dict(FOOD, name=" ")]},
+        {"foods": [dict(FOOD, protein=30)]},
+        {"amount": 350},
+        {"kind": "health"},
+        {"meal": "明天"},
+        {"label": True},
+    ],
+)
+def test_bad_plate_rejected(api, photo, monkeypatch, changes):
+    raw = dumps({"kind": "nutrition", "foods": [FOOD]} | changes)
+    monkeypatch.setattr(gateway, "generate", lambda *a, **kw: iter([raw]))
+    assert api.post("ai/photo", json=photo | {"itemize": True}).status_code == 422
+
+
+def test_preserve_label_and_old_client(api, photo, monkeypatch):
+    raw = {"kind": "nutrition", "label": True, "name": "饼干", "amount": 75}
+    monkeypatch.setattr(gateway, "generate", lambda *a, **kw: iter([dumps(raw)]))
+    result = api.post("ai/photo", json=photo | {"itemize": True})
+    assert result.json()["data"]["amount"] == 75 and "foods" not in result.json()
+    raw.update(foods=[FOOD])
+    assert api.post("ai/photo", json=photo).status_code == 422

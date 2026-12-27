@@ -3,51 +3,13 @@ package dev.autohealth.app
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
-
-@Composable
-internal fun LoginScreen(state: HealthState) {
-    val vm = LocalHealth.current
-    val message by vm.message.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    var server by rememberSaveable { mutableStateOf(state.origin) }
-    var username by rememberSaveable { mutableStateOf(state.username) }
-    var password by remember { mutableStateOf("") }
-    Spacer(Modifier.height(40.dp))
-    Heading("AutoHealth")
-    Text("登录你的私人健康空间", color = Muted)
-    Panel {
-        if (state.origin.isEmpty()) {
-            DraftTextField("服务器地址（https://）", server, { server = it }, keyboard = KeyboardType.Uri)
-            DraftTextField("用户名", username, { username = it })
-        } else {
-            PairLine("服务器", state.origin)
-            PairLine("用户名", state.username)
-            Text("请重新登录，继续同步本机记录。", color = Muted)
-        }
-        OutlinedTextField(value = password, onValueChange = { password = it },
-            label = { Text("密码") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-        Button(onClick = { vm.login(server, username, password) }, modifier = Modifier.fillMaxWidth(),
-            enabled = !busy && server.isNotBlank() && username.isNotBlank() && password.isNotEmpty()) {
-            Text(if (busy) "登录中…" else "登录")
-        }
-    }
-    Text("首次登录将绑定账号。请使用可信的服务器地址。", color = Muted)
-}
 
 @Composable
 internal fun SyncSettings(state: HealthState) {
@@ -57,7 +19,7 @@ internal fun SyncSettings(state: HealthState) {
     }
     Panel {
         SectionTitle("账号与同步")
-        PairLine("账号", state.username)
+        PairLine("账号", maskedAccount(state.username))
         PairLine("服务器", state.origin)
         PairLine("上次同步", if (state.syncedAt == 0L) "尚未同步" else
             DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(state.syncedAt)))
@@ -69,6 +31,8 @@ internal fun SyncSettings(state: HealthState) {
         TextButton(onClick = { saveFile.launch("AutoHealth-${java.time.LocalDate.now()}.json") }) {
             Text("导出服务器数据 · JSON")
         }
+        InvitationControl()
+        TrialButton()
         TextButton(onClick = vm::logout) { Text("退出登录并保留本机记录") }
     }
     state.rejected.forEach { row ->

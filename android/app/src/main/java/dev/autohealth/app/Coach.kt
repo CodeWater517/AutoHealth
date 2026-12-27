@@ -202,10 +202,11 @@ private fun LocalCoach(entries: List<Entry>, goal: String, adoptedGoal: String?,
                 planRequest: Int, onPlanHandled: () -> Unit, onViewRecords: (String) -> Unit,
                 available: Boolean?, onSwitch: () -> Unit, onEngaged: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember(context) { context.getSharedPreferences("frontend", 0) }
-    var turns by remember(prefs) { mutableStateOf(readChat(prefs)) }
+    val trial = LocalHealth.current.trial
+    val prefs = remember(context, trial) { if (trial) null else context.getSharedPreferences("frontend", 0) }
+    var turns by remember(prefs) { mutableStateOf(prefs?.let(::readChat).orEmpty()) }
     var draft by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(prefs.getString("chat_draft", "").orEmpty()))
+        mutableStateOf(TextFieldValue(prefs?.getString("chat_draft", "").orEmpty()))
     }
     val listState = rememberLazyListState()
 
@@ -213,11 +214,11 @@ private fun LocalCoach(entries: List<Entry>, goal: String, adoptedGoal: String?,
         val question = input.trim().take(1000)
         if (question.isEmpty()) return
         turns = turns + reply(question, entries, turns.lastOrNull(), goal)
-        writeChat(prefs, turns)
+        prefs?.let { writeChat(it, turns) }
         draft = TextFieldValue("")
     }
     DisposableEffect(prefs) {
-        onDispose { prefs.edit().putString("chat_draft", draft.text).apply() }
+        onDispose { prefs?.edit()?.putString("chat_draft", draft.text)?.apply() }
     }
     LaunchedEffect(planRequest, available) {
         if (planRequest > 0 && available != null) {

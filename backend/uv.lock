@@ -160,7 +160,7 @@ wheels = [
 
 [[package]]
 name = "autohealth"
-version = "1.2.0"
+version = "0.1.2"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },

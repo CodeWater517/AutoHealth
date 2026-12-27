@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -37,6 +38,8 @@ internal fun FoodShortcuts(draft: RecordDraft, entries: List<Entry>, filled: () 
     val focus = LocalFocusManager.current
     val history = remember(entries, draft["id"]) { mealHistory(entries, draft["id"]) }
     var picker by rememberSaveable { mutableStateOf("") }
+    val detail = draft["foodDetail"]
+    var plate by rememberSaveable(detail) { mutableStateOf("") }
     var pending by remember { mutableStateOf<MealFill?>(null) }
     fun applyMeal(fill: MealFill) {
         draft.applyMeal(fill)
@@ -49,23 +52,41 @@ internal fun FoodShortcuts(draft: RecordDraft, entries: List<Entry>, filled: () 
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { focus.clearFocus(); picker = "library" },
+        FilledTonalButton(onClick = {
+            focus.clearFocus()
+            if (detail.isEmpty()) picker = "library"
+            else {
+                plate = JSONObject(detail).getJSONArray("items").toString()
+                picker = "plate"
+            }
+        },
             shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
             Icon(painterResource(R.drawable.card_food), null, tint = Active)
             Spacer(Modifier.width(6.dp))
-            Text(if (draft.foodPortions().isEmpty()) "从食物库选择" else "调整食物和份量")
+            Text(if (detail.isEmpty() && draft.foodPortions().isEmpty()) "从食物库选择" else "调整食物和份量")
         }
         if (history.recent.isNotEmpty()) TextButton(onClick = { focus.clearFocus(); picker = "history" }) {
             Text("复用一餐")
         }
     }
-    if (draft["foodSource"].startsWith(FOOD_SOURCE)) {
+    if (detail.isNotEmpty()) {
+        val current = JSONObject(requireNotNull(draft.currentFoodDetail()))
+        Text(current.detailStatus(), fontSize = 14.sp, color = Muted)
+        if (!current.getBoolean("manualTotals")) current.optJSONObject("ranges")?.let {
+            Text("估计 ${it.getJSONArray("amount").span()} kcal · 下方填写参考值", color = Muted, fontSize = 14.sp)
+        }
+    } else if (draft["foodSource"].startsWith(FOOD_SOURCE)) {
         val hint = if (draft.foodSource() == FOOD_SOURCE) "按份量估算"
             else "请核对营养值"
         Text(hint, fontSize = 14.sp, color = Muted)
     }
     when (picker) {
+        "plate" -> PhotoMealReview(null, "", plate, onChange = { plate = it }, onClose = { picker = "" },
+            onPick = { fill ->
+                if (JSONObject(requireNotNull(draft.currentFoodDetail())).getBoolean("manualTotals") &&
+                    draft.wouldReplaceMeal(fill)) pending = fill else applyMeal(fill)
+            })
         "library" -> FoodPicker(draft.foodPortions(), history, onClose = { picker = "" }, onPick = ::choose)
         "history" -> MealHistoryPicker(history, onClose = { picker = "" }, onPick = ::choose)
     }
@@ -233,11 +254,20 @@ private fun FoodRow(food: FoodPreset, chosen: FoodPortion?, onEdit: () -> Unit, 
 }
 
 @Composable
-private fun PortionDialog(portion: FoodPortion, onClose: () -> Unit, onPick: (FoodPortion) -> Unit) {
+internal fun PortionDialog(
+    portion: FoodPortion, onClose: () -> Unit, photo: PhotoFood? = null,
+    onReview: ((FoodPortion, String) -> Unit)? = null, onPick: (FoodPortion) -> Unit = {}
+) {
     val food = portion.food
     var metric by rememberSaveable(food.name) { mutableStateOf(portion.metric) }
     var value by rememberSaveable(food.name) { mutableStateOf(portion.quantity.short()) }
     val result = FoodPortion.parse(food, value, metric)
+    var weighed by rememberSaveable(food.name) { mutableStateOf(photo?.basis == WEIGHED) }
+    val basis = when {
+        weighed && metric -> WEIGHED
+        photo?.basis == PHOTO && photo.originalGrams?.compareTo(result?.grams ?: BigDecimal.ZERO) == 0 -> PHOTO
+        else -> ADJUSTED
+    }
     val count = if (!metric) value else result?.grams?.divide(food.size.toBigDecimal(), 2, RoundingMode.HALF_UP)?.short().orEmpty()
     val mass = if (metric) value else result?.grams?.short().orEmpty()
     AlertDialog(onDismissRequest = onClose, title = { Text(food.name) },
@@ -248,12 +278,21 @@ private fun PortionDialog(portion: FoodPortion, onClose: () -> Unit, onPick: (Fo
                     keyboard = KeyboardType.Decimal, invalid = result == null && !metric)
                 DraftTextField(if (food.metric == "ml") "容量（ml）" else "重量（g）", mass,
                     { metric = true; value = it }, keyboard = KeyboardType.Decimal, invalid = result == null && metric)
+                if (onReview != null && metric) MeasuredWeight(weighed) { weighed = it }
                 if (result == null) Text("请填正数，最多两位小数，换算后不超过 10000 ${food.metric}。", color = MaterialTheme.colorScheme.error)
-                else Text("约 ${fmt(requireNotNull(listOf(result).estimate().kcal))} kcal", color = Ink)
+                else if (onReview != null) {
+                    val row = PhotoFood(food.name, result.grams, result, basis = basis)
+                    val range = requireNotNull(listOf(row).nutrientRanges())
+                    Text("${basisLabel(basis)} · ${range.getJSONArray("amount").span()} kcal", color = Ink)
+                } else Text("约 ${fmt(requireNotNull(listOf(result).estimate().kcal))} kcal", color = Ink)
             }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("取消") } },
-        confirmButton = { TextButton(enabled = result != null, onClick = { result?.let(onPick) }) { Text("确定") } })
+        confirmButton = { TextButton(enabled = result != null, onClick = {
+            if (result != null) {
+                if (onReview == null) onPick(result) else onReview(result, basis)
+            }
+        }) { Text("确定") } })
 }
 
 @Composable

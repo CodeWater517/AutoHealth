@@ -3,7 +3,6 @@ from datetime import date, datetime
 from sqlalchemy import (
     JSON,
     BigInteger,
-    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -16,13 +15,18 @@ from .db import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("id = 1", name="single_account"),)
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
     username: Mapped[str] = mapped_column(String(128), unique=True)
     password_hash: Mapped[str]
     failures: Mapped[int] = mapped_column(default=0)
     retry_after: Mapped[int] = mapped_column(BigInteger, default=0)
     change_cursor: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class Invitation(Base):
+    __tablename__ = "invitations"
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires: Mapped[int] = mapped_column(BigInteger)
 
 
 class LoginSession(Base):

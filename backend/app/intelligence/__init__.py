@@ -146,6 +146,7 @@ def status(user: Owner):
     return {
         "enabled": gateway.enabled(),
         "photo": photo.available(),
+        "photo_items": photo.available(),
         "alternative": gateway.enabled(True),
         "version": VERSION,
         "evidence_edition": EDITION,

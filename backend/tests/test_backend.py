@@ -37,7 +37,7 @@ def test_account_and_throttle(engine, client):
         assert db.get(User, 1).password_hash.startswith("$argon2id$")
     assert client.post("auth/login", json=LOGIN).is_success
     assert client.get("export").status_code == 401
-    assert client.post("auth/register", json=LOGIN).status_code == 404
+    assert client.post("auth/register", json=LOGIN).status_code == 422
     assert (
         LOGIN["password"]
         not in client.post("auth/login", json={"password": LOGIN["password"]}).text

@@ -66,7 +66,7 @@ internal fun QuickAddButton() {
 }
 
 @Composable
-private fun ReferenceImage(image: IntakePhoto) {
+internal fun ReferenceImage(image: IntakePhoto) {
     var large by remember { mutableStateOf(false) }
     Image(image.preview.asImageBitmap(), "核对原图", Modifier.fillMaxWidth()
         .height(if (large) 360.dp else 136.dp).clip(RoundedCornerShape(12.dp)).clickable { large = !large })
@@ -126,16 +126,35 @@ internal fun PhotoReview(
     var caption by rememberSaveable { mutableStateOf(text) }
     var kind by rememberSaveable { mutableStateOf(defaultKind ?: if (!allowNetwork) Kind.Food else null) }
     var editing by rememberSaveable { mutableStateOf<Kind?>(null) }
+    var itemize by remember { mutableStateOf(false) }
+    var plate by rememberSaveable { mutableStateOf("") }
     var suggested by rememberSaveable { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf("") }
     LaunchedEffect(allowNetwork) {
         if (allowNetwork) {
-            online = try { vm.request("ai/status").optBoolean("photo") }
+            online = try {
+                val status = vm.request("ai/status")
+                itemize = status.optBoolean("photo_items")
+                status.optBoolean("photo")
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { false }
         }
         if (online == false && kind == null) kind = Kind.Food
+    }
+    fun suggest(entry: Entry) {
+        suggested = JSONObject().put("id", entry.id).put("data", entry.toData()).toString()
+    }
+    if (plate.isNotEmpty() && editing == null) {
+        PhotoMealReview(image, caption, plate, onChange = { plate = it }, onClose = { plate = "" }) { fill ->
+            val saved = JSONObject(suggested)
+            val entry = readEntry(saved.getString("id"), Kind.Food.wireName, saved.getJSONObject("data"))
+            suggest(entry.copy(name = fill.name, amount = fill.kcal, protein = fill.protein,
+                carbs = fill.carbs, fat = fill.fat, source = fill.source, foodDetail = fill.foodDetail))
+            editing = Kind.Food
+        }
+        return
     }
     editing?.let { type ->
         val entry = remember(suggested) {
@@ -180,9 +199,11 @@ internal fun PhotoReview(
                         notice = ""
                         scope.launch {
                             try {
-                                val entry = analyzePhoto(vm, image, caption, kind)
-                                suggested = JSONObject().put("id", entry.id).put("data", entry.toData()).toString()
-                                editing = entry.kind
+                                val result = analyzePhoto(vm, image, caption, kind,
+                                    itemize && (kind == null || kind == Kind.Food))
+                                suggest(result.entry)
+                                if (result.foods.isNotEmpty()) plate = result.foods.saveRows()
+                                else editing = result.entry.kind
                             } catch (e: CancellationException) { throw e }
                             catch (e: Exception) {
                                 notice = when ((e as? ApiError)?.code) {

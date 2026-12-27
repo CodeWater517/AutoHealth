@@ -37,7 +37,8 @@ data class Entry(
     val measuredTime: LocalTime? = null,
     val timezone: String = java.util.TimeZone.getDefault().id,
     val setDetails: List<SetDetail> = emptyList(),
-    val sessionId: String? = null
+    val sessionId: String? = null,
+    val foodDetail: String? = null
 )
 
 val measurementTimeFormat: DateTimeFormatter =
@@ -101,6 +102,7 @@ fun readEntry(id: String, wireName: String, row: JSONObject): Entry {
             val item = details.getJSONObject(i)
             SetDetail(item.getDouble("weight"), item.getInt("reps"), item.number("rpe"))
         },
+        foodDetail = if (kind == Kind.Food) row.optJSONObject("foodDetail")?.toString() else null,
         amount = row.number("amount"), measure = row.optString("measure", "体重"), meal = row.optString("meal", ""),
         sets = row.number("sets")?.toInt(), reps = row.number("reps")?.toInt(), duration = row.number("duration"),
         distance = row.number("distance"), burn = row.number("burn"), rpe = row.number("rpe"),
@@ -123,7 +125,7 @@ fun Entry.toData(): JSONObject = JSONObject()
     .apply {
         when (kind) {
             Kind.Health -> put("measure", measure)
-            Kind.Food -> put("meal", meal).put("protein", protein).put("carbs", carbs).put("fat", fat)
+            Kind.Food -> put("foodDetail", foodDetail?.let { JSONObject(it) }).put("meal", meal).put("protein", protein).put("carbs", carbs).put("fat", fat)
             Kind.Training -> {
                 put("sets", sets).put("reps", reps).put("duration", duration).put("distance", distance)
                     .put("burn", burn).put("rpe", rpe).put("sessionId", sessionId)

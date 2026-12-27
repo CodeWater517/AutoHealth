@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(vm: HealthViewModel = viewModel()) {
+internal fun App(vm: HealthViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalHealth provides vm) {
@@ -63,11 +63,9 @@ private fun App(vm: HealthViewModel = viewModel()) {
             !state.loaded -> Box(Modifier.fillMaxSize().then(appBackground), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            !state.loggedIn -> Column(Modifier.fillMaxSize().then(appBackground).safeDrawingPadding().imePadding()) {
-                ScrollPage { LoginScreen(state) }
-            }
+            !state.loggedIn -> LoginScreen(state)
             else -> {
-                MainPages(state, vm)
+                if (state.onboarding) SetupScreen(state) else MainPages(state, vm)
                 if (message.isNotBlank()) AlertDialog(onDismissRequest = { vm.message.value = "" },
                     text = { Text(message) },
                     confirmButton = { TextButton(onClick = { vm.message.value = "" }) { Text("知道了") } })
@@ -148,6 +146,7 @@ private fun MainPages(state: HealthState, vm: HealthViewModel) {
     Column(Modifier.fillMaxSize().then(appBackground)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         .imePadding()) {
+        if (state.trial) TrialBar()
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 page == Page.Coach -> screens.SaveableStateProvider("coach") {
@@ -315,6 +314,10 @@ private fun ProfileScreen(entries: List<Entry>, goal: String, adoptedGoal: Strin
     }
     if (view == ProfileView.Settings) {
         Heading("设置")
+        if (state.trial) {
+            Text("测试账号仅在本机临时使用，退出后清空。同步、在线教练、设备导入和提醒不可用。", color = Muted)
+            return
+        }
         SyncSettings(state)
         IntegrationsPanel()
         return
@@ -330,7 +333,7 @@ private fun ProfileScreen(entries: List<Entry>, goal: String, adoptedGoal: Strin
     }
     if (view == ProfileView.Goals) {
         Heading("选择目标")
-        listOf("增肌", "维持体重", "体能提升").forEach { option ->
+        setupGoals.keys.forEach { option ->
             Surface(onClick = { onGoal(option) }, modifier = Modifier.fillMaxWidth(),
                 color = if (goal == option) Wash else Color.White,
                 border = BorderStroke(1.dp, Rule), shape = RoundedCornerShape(12.dp)) {

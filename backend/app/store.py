@@ -55,7 +55,24 @@ def apply(db: Session, user: User, mutation: Mutation):
         status = "applied"
         row.version += 1
         row.deleted = mutation.deleted
-        row.data = {} if row.deleted else mutation.data
+        data = {} if row.deleted else mutation.data
+        # A legacy client may change a note or date without knowing foodDetail.
+        # Never carry the previous ingredients over to a different meal.
+        if (
+            row.kind == "nutrition"
+            and not row.deleted
+            and "foodDetail" not in data
+            and row.data.get("foodDetail")
+            and row.data.get("name") == data.get("name")
+        ):
+            detail = row.data["foodDetail"]
+            if any(
+                row.data.get(k) != data.get(k)
+                for k in ("amount", "protein", "carbs", "fat")
+            ):
+                detail = {**detail, "manualTotals": True}
+            data = {**data, "foodDetail": detail}
+        row.data = data
         row.local_date = (
             date.fromisoformat(row.data["date"]) if "date" in row.data else None
         )

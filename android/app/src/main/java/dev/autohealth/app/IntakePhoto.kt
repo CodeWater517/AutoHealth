@@ -199,10 +199,15 @@ internal fun rememberPhotoInput(): PhotoInput {
 private fun Context.cameraUri(file: File) =
     FileProvider.getUriForFile(this, "$packageName.intake", file)
 
-internal suspend fun analyzePhoto(vm: HealthViewModel, image: IntakePhoto, text: String, kind: Kind?): Entry {
+internal data class PhotoResult(val entry: Entry, val foods: List<PhotoFood>)
+
+internal suspend fun analyzePhoto(
+    vm: HealthViewModel, image: IntakePhoto, text: String, kind: Kind?, itemize: Boolean
+): PhotoResult {
     val body = withContext(Dispatchers.Default) {
         JSONObject().put("consent", true).put("text", text.trim())
             .put("kind", kind?.wireName ?: "auto")
+            .apply { if (itemize) put("itemize", true) }
             .put("timezone", TimeZone.getDefault().id)
             .put("jpeg", Base64.encodeToString(image.jpeg, Base64.NO_WRAP))
     }
@@ -210,5 +215,8 @@ internal suspend fun analyzePhoto(vm: HealthViewModel, image: IntakePhoto, text:
     val id = UUID.randomUUID().toString()
     val item = readEntry(id, reply.getString("kind"), reply.getJSONObject("data"))
     require(kind == null || kind == item.kind)
-    return if (item.kind == Kind.Training) item.copy(sessionId = UUID.randomUUID().toString()) else item
+    val foods = if (itemize && item.kind == Kind.Food && reply.has("foods"))
+        readPhotoFoods(reply.getJSONArray("foods")) else emptyList()
+    val entry = if (item.kind == Kind.Training) item.copy(sessionId = UUID.randomUUID().toString()) else item
+    return PhotoResult(entry, foods)
 }
